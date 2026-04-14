@@ -104,6 +104,4 @@ After deploying, add your API keys in Settings.
 
 This is for authorized security testing and education only. Don't scan things you don't have permission to scan.
 
-## License
 
-MIT
