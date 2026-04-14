@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CyberInt — Advanced Threat Intelligence Platform</title>
+  <meta name="description" content="Advanced deep OSINT web scraper for threat intelligence. Search names, companies, domains, emails, and phone numbers across 54 intelligence engines with breach detection, subdomain enumeration, and threat scoring.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://unpkg.com/vis-network@9.1.6/standalone/umd/vis-network.min.js"></script>
+  <style>
+    body.light-mode { --bg-primary:#f0f4f8;--bg-secondary:#e2e8f0;--card-bg:#ffffff;--border-color:#cbd5e1;--text-primary:#0f172a;--text-secondary:#475569;--text-muted:#94a3b8;--accent-primary:#0077b6; }
+    body.light-mode .bg-glow { opacity: 0.04; }
+    body.light-mode .bg-grid { opacity: 0.025; }
+    body.light-mode .bg-mouse-glow { opacity: 0 !important; }
+    body.light-mode .bg-scanlines { opacity: 0; }
+    body.light-mode .live-console { background: #1e293b; }
+  </style>
+</head>
+
+<body>
+
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+  <div class="bg-glow bg-glow-3"></div>
+  <div class="bg-mouse-glow" id="bgMouseGlow"></div>
+  <div class="bg-scanlines"></div>
+
+  <div id="app">
+
+    <header class="header">
+      <div class="header-left">
+        <div class="logo">
+          <div class="logo-icon">
+            <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+              <defs>
+                <linearGradient id="logoGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#00d4ff"/>
+                  <stop offset="100%" stop-color="#7c3aed"/>
+                </linearGradient>
+              </defs>
+              <path d="M16 2L4 8v8c0 7.2 5.2 13.9 12 15.5C23.8 29.9 28 23.2 28 16V8L16 2z" fill="url(#logoGrad)" opacity="0.9"/>
+              <path d="M12 16l3 3 6-6" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="logo-text">
+            <div class="logo-title">CYBER<span class="accent">INT</span></div>
+            <div class="logo-subtitle">Threat Intelligence</div>
+          </div>
+          <div class="logo-badge">PRO</div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="status-indicator">
+          <div class="status-dot" id="statusDot"></div>
+          <span id="statusText">Ready</span>
+        </div>
+
+        <button class="header-btn" id="settingsToggle" title="API Settings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+          </svg>
+          <span>Settings</span>
+        </button>
+
+        <button class="header-btn" id="historyToggle" title="Scan History">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <span>History</span>
+        </button>
+
+        <button class="header-btn" id="schedulesToggle" title="Scheduled Scans">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <span>Schedules</span>
+        </button>
+
+        <button class="header-btn" id="batchToggle" title="Batch Scanning" onclick="showBatchUpload()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+          </svg>
+          <span>Batch</span>
+        </button>
+
+        <button class="header-btn" id="docsToggle" title="Platform Documentation">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/>
+          </svg>
+          <span>Docs</span>
+        </button>
+
+      </div>
+    </header>
+
+    <main class="main">
+
+      <section class="search-section" id="searchSection">
+
+        <div class="search-orbital">
+          <div class="orbital-ring orbital-ring-1"></div>
+          <div class="orbital-ring orbital-ring-2"></div>
+          <div class="orbital-ring orbital-ring-3"></div>
+        </div>
+
+        <div class="search-hero">
+          <div class="hero-badge">
+            <span class="hero-badge-dot"></span>
+            <span>CYBERINT</span>
+            <span class="hero-badge-sep">|</span>
+            <span>73+ Engines</span>
+            <span class="hero-badge-sep">|</span>
+            <span>9-Stage Pipeline</span>
+          </div>
+          <h1 class="search-title">
+            <span class="title-line">Deep Intelligence</span>
+            <span class="gradient-text">Reconnaissance Platform</span>
+          </h1>
+          <p class="search-desc">Multi-stage OSINT pipeline with cross-engine correlation, real-time discovery tracking, and comprehensive threat analysis</p>
+        </div>
+
+        <div class="command-bar">
+          <div class="type-selector" id="typeSelector">
+            <button class="type-btn active" data-type="domain" id="type-domain">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+              <span>Domain</span>
+            </button>
+            <button class="type-btn" data-type="ip" id="type-ip">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></svg>
+              <span>IP</span>
+            </button>
+            <button class="type-btn" data-type="email" id="type-email">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>
+              <span>Email</span>
+            </button>
+            <button class="type-btn" data-type="name" id="type-name">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span>Name</span>
+            </button>
+            <button class="type-btn" data-type="company" id="type-company">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+              <span>Company</span>
+            </button>
+            <button class="type-btn" data-type="phone" id="type-phone">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              <span>Phone</span>
+            </button>
+            <button class="type-btn" data-type="crypto" id="type-crypto">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.5 8h5a2.5 2.5 0 010 5H9.5V8zm0 5h5.5a2.5 2.5 0 010 5H9.5v-5z"/><line x1="12" y1="5" x2="12" y2="8"/><line x1="12" y1="18" x2="12" y2="16"/></svg>
+              <span>Crypto</span>
+            </button>
+            <button class="type-btn" data-type="url" id="type-url">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+              <span>URL</span>
+            </button>
+            <button class="type-btn" data-type="hash" id="type-hash">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
+              <span>Hash</span>
+            </button>
+            <button class="type-btn" data-type="mac" id="type-mac">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0114.08 0"/><path d="M1.42 9a16 16 0 0121.16 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+              <span>MAC</span>
+            </button>
+          </div>
+
+          <div class="search-form" id="searchForm">
+            <div class="search-input-wrapper">
+              <div class="search-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </div>
+              <input type="text" id="searchInput" class="search-input" placeholder="Enter a domain (e.g. example.com)" autocomplete="off" spellcheck="false">
+              <kbd class="search-shortcut">&#x23CE;</kbd>
+            </div>
+            <button class="search-btn" id="searchBtn">
+              <span class="search-btn-text">Initialize Scan</span>
+              <span class="search-btn-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+              </span>
+              <div class="search-btn-loader" id="searchLoader"><div class="spinner"></div></div>
+            </button>
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <div class="scan-profiles" id="scanProfiles">
+            <span class="profiles-label">SCAN MODE</span>
+            <div class="profile-group">
+              <button class="profile-btn active" data-profile="full" title="All 9 stages, all engines (15-45 min)">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+                Full Deep Scan
+              </button>
+              <button class="profile-btn" data-profile="quick" title="Fast passive recon only (2-5 min)">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                Quick Recon
+              </button>
+              <button class="profile-btn" data-profile="passive" title="No active probing (5-15 min)">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                Passive Only
+              </button>
+              <button class="profile-btn" data-profile="vuln_focus" title="Recon + full vuln assessment (10-30 min)">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                Vuln Focus
+              </button>
+              <button class="profile-btn" data-profile="intel_focus" title="Breaches, dark web, social intel (5-10 min)">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                Intel Focus
+              </button>
+            </div>
+          </div>
+
+          <div class="option-toggles">
+            <div class="option-toggle-card" id="crawlerOptionsRow">
+              <div class="option-toggle-info">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                <div>
+                  <div class="option-toggle-name">Autonomous Crawler</div>
+                  <div class="option-toggle-desc">Follow targets across waves</div>
+                </div>
+              </div>
+              <div class="option-toggle-controls">
+                <div class="wave-input-group">
+                  <label class="wave-label">Waves</label>
+                  <input type="number" id="crawlerMaxWaves" value="0" min="0" max="50" class="mini-input">
+                </div>
+                <button class="crawler-toggle" id="crawlerToggle"><span class="crawler-toggle-knob"></span></button>
+              </div>
+            </div>
+            <div class="option-toggle-card" id="bfLaunchRow">
+              <div class="option-toggle-info">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+                <div>
+                  <div class="option-toggle-name">Brute-Force Engine</div>
+                  <div class="option-toggle-desc">Subdomain, dir, API, backup</div>
+                </div>
+              </div>
+              <button class="bf-launch-btn" id="bfLaunchBtn" title="Launch dedicated brute-force scan">Launch</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="search-hints" id="searchHints">
+          <span class="hint-label">Quick start</span>
+          <span class="hint-chip" data-query="google.com" data-type="domain">google.com</span>
+          <span class="hint-chip" data-query="8.8.8.8" data-type="ip">8.8.8.8</span>
+          <span class="hint-chip" data-query="user@example.com" data-type="email">user@example.com</span>
+          <span class="hint-chip" data-query="Elon Musk" data-type="name">Elon Musk</span>
+          <span class="hint-chip" data-query="Apple Inc" data-type="company">Apple Inc</span>
+          <span class="hint-chip" data-query="1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa" data-type="crypto">BTC Addr</span>
+          <span class="hint-chip" data-query="44:85:00:AA:BB:CC" data-type="mac">MAC Addr</span>
+        </div>
+
+        <div class="bruteforce-config-panel" id="bruteforcePanel">
+          <div class="bruteforce-header" id="bruteforceToggleHeader">
+            <div class="bruteforce-header-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+              <div>
+                <div class="bruteforce-label">Brute-Force Configuration</div>
+                <div class="bruteforce-desc">Modes, wordlists, concurrency &amp; depth settings</div>
+              </div>
+            </div>
+            <button class="bruteforce-expand-btn" id="bruteforceExpandBtn">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+          <div class="bruteforce-body hidden" id="bruteforceBody">
+
+            <div class="bf-section">
+              <div class="bf-section-title">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+                Attack Modes
+              </div>
+              <div class="bf-modes-grid">
+                <label class="bf-mode-toggle" title="Enumerate subdomains (e.g. dev.example.com)">
+                  <input type="checkbox" data-mode="subdomain" checked>
+                  <span class="bf-mode-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg></span>
+                  <span class="bf-mode-info"><span class="bf-mode-name">Subdomain</span><span class="bf-mode-hint">dev., api., staging.</span></span>
+                </label>
+                <label class="bf-mode-toggle" title="Discover directories (e.g. /admin, /backup)">
+                  <input type="checkbox" data-mode="directory" checked>
+                  <span class="bf-mode-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></span>
+                  <span class="bf-mode-info"><span class="bf-mode-name">Directory</span><span class="bf-mode-hint">/admin, /backup, /wp-admin</span></span>
+                </label>
+                <label class="bf-mode-toggle" title="Find API endpoints (e.g. /api/v1/users)">
+                  <input type="checkbox" data-mode="api" checked>
+                  <span class="bf-mode-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11a9 9 0 0118 0"/><path d="M4 11a9 9 0 000 2h18a9 9 0 000-2"/><circle cx="12" cy="11" r="1"/></svg></span>
+                  <span class="bf-mode-info"><span class="bf-mode-name">API</span><span class="bf-mode-hint">/api/v1/, /graphql</span></span>
+                </label>
+                <label class="bf-mode-toggle" title="Discover sensitive files (e.g. .env, config.php)">
+                  <input type="checkbox" data-mode="file">
+                  <span class="bf-mode-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/></svg></span>
+                  <span class="bf-mode-info"><span class="bf-mode-name">File</span><span class="bf-mode-hint">.env, config.php, .git</span></span>
+                </label>
+                <label class="bf-mode-toggle" title="Find backup files (e.g. site.bak, db.sql)">
+                  <input type="checkbox" data-mode="backup" checked>
+                  <span class="bf-mode-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+                  <span class="bf-mode-info"><span class="bf-mode-name">Backup</span><span class="bf-mode-hint">.bak, .sql, .tar.gz</span></span>
+                </label>
+                <label class="bf-mode-toggle" title="Discover hidden routes (e.g. /debug, /internal)">
+                  <input type="checkbox" data-mode="hidden_route" checked>
+                  <span class="bf-mode-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></span>
+                  <span class="bf-mode-info"><span class="bf-mode-name">Hidden Route</span><span class="bf-mode-hint">/debug, /internal, /status</span></span>
+                </label>
+                <label class="bf-mode-toggle" title="Enumerate virtual hosts on the target IP">
+                  <input type="checkbox" data-mode="vhost">
+                  <span class="bf-mode-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></span>
+                  <span class="bf-mode-info"><span class="bf-mode-name">VHost</span><span class="bf-mode-hint">Virtual host enumeration</span></span>
+                </label>
+                <label class="bf-mode-toggle" title="Brute-force numeric IDs (e.g. /user/1, /order/42)">
+                  <input type="checkbox" data-mode="numeric_id">
+                  <span class="bf-mode-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+                  <span class="bf-mode-info"><span class="bf-mode-name">Numeric ID</span><span class="bf-mode-hint">/user/1, /order/42</span></span>
+                </label>
+                <label class="bf-mode-toggle" title="Discover file extensions (e.g. .php, .aspx, .jsp)">
+                  <input type="checkbox" data-mode="extension">
+                  <span class="bf-mode-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 18l6-6-6-6"/><path d="M8 6l-6 6 6 6"/></svg></span>
+                  <span class="bf-mode-info"><span class="bf-mode-name">Extension</span><span class="bf-mode-hint">.php, .aspx, .jsp</span></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="bf-section">
+              <div class="bf-section-title">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                Performance
+              </div>
+              <div class="bf-settings-row">
+                <div class="bf-setting">
+                  <label for="bfConcurrency">Concurrency</label>
+                  <div class="bf-input-group">
+                    <input type="number" id="bfConcurrency" value="20" min="1" max="100" class="bf-num-input">
+                    <span class="bf-input-suffix">threads</span>
+                  </div>
+                </div>
+                <div class="bf-setting">
+                  <label for="bfRecursiveDepth">Recursive Depth</label>
+                  <div class="bf-input-group">
+                    <input type="number" id="bfRecursiveDepth" value="2" min="0" max="5" class="bf-num-input">
+                    <span class="bf-input-suffix">levels</span>
+                  </div>
+                </div>
+                <div class="bf-setting">
+                  <label for="bfMaxProbes">Max Probes / Mode</label>
+                  <div class="bf-input-group">
+                    <input type="number" id="bfMaxProbes" value="5000" min="100" max="100000" step="100" class="bf-num-input">
+                    <span class="bf-input-suffix">reqs</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bf-section">
+              <div class="bf-section-title">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                Custom Wordlists
+                <span class="bf-section-hint">Optional - leave blank for built-in lists</span>
+              </div>
+              <div class="bf-wordlists-grid">
+                <div class="bf-wordlist-card" data-for="subdomain">
+                  <div class="bf-wl-card-header"><span class="bf-wl-card-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg></span>Subdomain</div>
+                  <div class="bf-wl-card-body">
+                    <input type="text" id="bfWordlist-subdomain" class="bf-wl-input" data-wl="subdomain" placeholder="Path or upload...">
+                    <input type="file" class="hidden" data-wl-file="subdomain" accept=".txt,.lst,.csv">
+                    <button class="bf-browse-btn" data-wl-browse="subdomain"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></button>
+                  </div>
+                </div>
+                <div class="bf-wordlist-card" data-for="directory">
+                  <div class="bf-wl-card-header"><span class="bf-wl-card-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></span>Directory</div>
+                  <div class="bf-wl-card-body">
+                    <input type="text" id="bfWordlist-directory" class="bf-wl-input" data-wl="directory" placeholder="Path or upload...">
+                    <input type="file" class="hidden" data-wl-file="directory" accept=".txt,.lst,.csv">
+                    <button class="bf-browse-btn" data-wl-browse="directory"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></button>
+                  </div>
+                </div>
+                <div class="bf-wordlist-card" data-for="api">
+                  <div class="bf-wl-card-header"><span class="bf-wl-card-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5z"/></svg></span>API</div>
+                  <div class="bf-wl-card-body">
+                    <input type="text" id="bfWordlist-api" class="bf-wl-input" data-wl="api" placeholder="Path or upload...">
+                    <input type="file" class="hidden" data-wl-file="api" accept=".txt,.lst,.csv">
+                    <button class="bf-browse-btn" data-wl-browse="api"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></button>
+                  </div>
+                </div>
+                <div class="bf-wordlist-card" data-for="file">
+                  <div class="bf-wl-card-header"><span class="bf-wl-card-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/></svg></span>File</div>
+                  <div class="bf-wl-card-body">
+                    <input type="text" id="bfWordlist-file" class="bf-wl-input" data-wl="file" placeholder="Path or upload...">
+                    <input type="file" class="hidden" data-wl-file="file" accept=".txt,.lst,.csv">
+                    <button class="bf-browse-btn" data-wl-browse="file"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></button>
+                  </div>
+                </div>
+                <div class="bf-wordlist-card" data-for="backup">
+                  <div class="bf-wl-card-header"><span class="bf-wl-card-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 15 21 19 3 19 3 15"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>Backup</div>
+                  <div class="bf-wl-card-body">
+                    <input type="text" id="bfWordlist-backup" class="bf-wl-input" data-wl="backup" placeholder="Path or upload...">
+                    <input type="file" class="hidden" data-wl-file="backup" accept=".txt,.lst,.csv">
+                    <button class="bf-browse-btn" data-wl-browse="backup"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></button>
+                  </div>
+                </div>
+                <div class="bf-wordlist-card" data-for="hidden_route">
+                  <div class="bf-wl-card-header"><span class="bf-wl-card-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"/><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94"/></svg></span>Hidden Route</div>
+                  <div class="bf-wl-card-body">
+                    <input type="text" id="bfWordlist-hidden_route" class="bf-wl-input" data-wl="hidden_route" placeholder="Path or upload...">
+                    <input type="file" class="hidden" data-wl-file="hidden_route" accept=".txt,.lst,.csv">
+                    <button class="bf-browse-btn" data-wl-browse="hidden_route"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></button>
+                  </div>
+                </div>
+                <div class="bf-wordlist-card" data-for="vhost">
+                  <div class="bf-wl-card-header"><span class="bf-wl-card-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></span>VHost</div>
+                  <div class="bf-wl-card-body">
+                    <input type="text" id="bfWordlist-vhost" class="bf-wl-input" data-wl="vhost" placeholder="Path or upload...">
+                    <input type="file" class="hidden" data-wl-file="vhost" accept=".txt,.lst,.csv">
+                    <button class="bf-browse-btn" data-wl-browse="vhost"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></button>
+                  </div>
+                </div>
+                <div class="bf-wordlist-card" data-for="numeric_id">
+                  <div class="bf-wl-card-header"><span class="bf-wl-card-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>Numeric ID</div>
+                  <div class="bf-wl-card-body">
+                    <input type="text" id="bfWordlist-numeric_id" class="bf-wl-input" data-wl="numeric_id" placeholder="ID range (e.g. 1-1000)...">
+                    <input type="file" class="hidden" data-wl-file="numeric_id" accept=".txt,.lst,.csv">
+                    <button class="bf-browse-btn" data-wl-browse="numeric_id"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></button>
+                  </div>
+                </div>
+                <div class="bf-wordlist-card" data-for="extension">
+                  <div class="bf-wl-card-header"><span class="bf-wl-card-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 18l6-6-6-6"/><path d="M8 6l-6 6 6 6"/></svg></span>Extension</div>
+                  <div class="bf-wl-card-body">
+                    <input type="text" id="bfWordlist-extension" class="bf-wl-input" data-wl="extension" placeholder="Extensions or wordlist...">
+                    <input type="file" class="hidden" data-wl-file="extension" accept=".txt,.lst,.csv">
+                    <button class="bf-browse-btn" data-wl-browse="extension"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bf-save-row">
+              <button class="bf-save-btn" id="bfSaveBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                Save Configuration
+              </button>
+              <span class="bf-status" id="bfStatus"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pipeline-preview" id="pipelinePreview">
+          <div class="pipeline-preview-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Execution Pipeline
+          </div>
+          <div class="pipeline-preview-flow">
+            <div class="pp-stage" data-stage="recon">
+              <div class="pp-stage-num">1</div>
+              <div class="pp-stage-name">Recon</div>
+              <div class="pp-stage-desc">WHOIS, DNS, Certs</div>
+            </div>
+            <div class="pp-connector"><span></span></div>
+            <div class="pp-stage" data-stage="enrich">
+              <div class="pp-stage-num">2</div>
+              <div class="pp-stage-name">Enrich</div>
+              <div class="pp-stage-desc">HTTPX, SSL, Shodan</div>
+            </div>
+            <div class="pp-connector"><span></span></div>
+            <div class="pp-stage" data-stage="discover">
+              <div class="pp-stage-num">3</div>
+              <div class="pp-stage-name">Discover</div>
+              <div class="pp-stage-desc">Crawl, Dork, Wayback</div>
+            </div>
+            <div class="pp-connector"><span></span></div>
+            <div class="pp-stage" data-stage="enumerate">
+              <div class="pp-stage-num">4</div>
+              <div class="pp-stage-name">Enum</div>
+              <div class="pp-stage-desc">Brute-Force, Dirs</div>
+            </div>
+            <div class="pp-connector"><span></span></div>
+            <div class="pp-stage" data-stage="vuln">
+              <div class="pp-stage-num">5</div>
+              <div class="pp-stage-name">Vuln</div>
+              <div class="pp-stage-desc">Nuclei, Nikto, ZAP</div>
+            </div>
+            <div class="pp-connector"><span></span></div>
+            <div class="pp-stage" data-stage="intel">
+              <div class="pp-stage-num">6</div>
+              <div class="pp-stage-name">Intel</div>
+              <div class="pp-stage-desc">Breaches, Dark Web</div>
+            </div>
+            <div class="pp-connector"><span></span></div>
+            <div class="pp-stage" data-stage="social">
+              <div class="pp-stage-num">7</div>
+              <div class="pp-stage-name">Social</div>
+              <div class="pp-stage-desc">Profiles, Identity</div>
+            </div>
+            <div class="pp-connector"><span></span></div>
+            <div class="pp-stage" data-stage="correlate">
+              <div class="pp-stage-num">8</div>
+              <div class="pp-stage-name">Correlate</div>
+              <div class="pp-stage-desc">Score, MITRE, IOC</div>
+            </div>
+            <div class="pp-connector"><span></span></div>
+            
+              <div class="pp-stage-name">AI</div>
+              <div class="pp-stage-desc">Summary, Paths</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="capabilities-grid" id="capabilitiesGrid">
+          <div class="cap-card">
+            <div class="cap-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+            </div>
+            <div class="cap-info">
+              <div class="cap-value">73+</div>
+              <div class="cap-label">Engines</div>
+            </div>
+          </div>
+          <div class="cap-card">
+            <div class="cap-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </div>
+            <div class="cap-info">
+              <div class="cap-value">9</div>
+              <div class="cap-label">Pipeline Stages</div>
+            </div>
+          </div>
+          <div class="cap-card">
+            <div class="cap-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-green)" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div class="cap-info">
+              <div class="cap-value">0-100</div>
+              <div class="cap-label">Threat Score</div>
+            </div>
+          </div>
+          <div class="cap-card">
+            <div class="cap-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-amber)" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+            </div>
+            <div class="cap-info">
+              
+              <div class="cap-label">Analysis</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="results-section hidden" id="resultsSection">
+
+        <div class="results-header">
+          <div class="results-query-info">
+            <button class="back-btn" id="backBtn" title="New Search">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="15 18 9 12 15 6"/>
+              </svg>
+            </button>
+            <div>
+              <h2 class="results-title">Results for <span class="gradient-text" id="resultsQuery"></span></h2>
+              <p class="results-meta" id="resultsMeta"></p>
+            </div>
+          </div>
+          <div class="results-actions">
+            <button class="action-btn" id="exportJsonBtn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              JSON
+            </button>
+            <button class="action-btn" id="exportCsvBtn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              CSV
+            </button>
+            <button class="action-btn primary" id="customReportBtn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+              Customize Report
+            </button>
+            <button class="action-btn" id="exportStixBtn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><polyline points="22 8.5 12 15.5 2 8.5"/></svg>
+              STIX
+            </button>
+          </div>
+        </div>
+
+        <div class="threat-overview">
+          <div class="threat-gauge-card" id="threatGaugeCard">
+            <div class="gauge-container">
+              <svg class="gauge-svg" viewBox="0 0 120 80">
+                <defs>
+                  <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#10b981"/>
+                    <stop offset="50%" stop-color="#f59e0b"/>
+                    <stop offset="100%" stop-color="#ef4444"/>
+                  </linearGradient>
+                </defs>
+                <path d="M10 70 A50 50 0 0 1 110 70" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="8" stroke-linecap="round"/>
+                <path id="gaugeArc" d="M10 70 A50 50 0 0 1 110 70" fill="none" stroke="url(#gaugeGrad)" stroke-width="8" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="157"/>
+              </svg>
+              <div class="gauge-value" id="gaugeValue">0</div>
+            </div>
+            <div class="threat-level" id="threatLevel">LOW</div>
+          </div>
+
+          <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-total">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              </div>
+              <div class="stat-info"><span class="stat-value" id="statTotal">0</span><span class="stat-label">Total</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-breach">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
+              <div class="stat-info"><span class="stat-value" id="statBreaches">0</span><span class="stat-label">Breaches</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-emails">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              </div>
+              <div class="stat-info"><span class="stat-value" id="statEmails">0</span><span class="stat-label">Emails</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-subdomains">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+              </div>
+              <div class="stat-info"><span class="stat-value" id="statSubdomains">0</span><span class="stat-label">Subdomains</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-social">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+              </div>
+              <div class="stat-info"><span class="stat-value" id="statSocial">0</span><span class="stat-label">Social</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-cves">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              </div>
+              <div class="stat-info"><span class="stat-value" id="statCVEs">0</span><span class="stat-label">CVEs</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:rgba(239,68,68,0.15);color:#f87171">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              </div>
+              <div class="stat-info"><span class="stat-value" id="statVulns">0</span><span class="stat-label">Vulns</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-pastes">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+              </div>
+              <div class="stat-info"><span class="stat-value" id="statPastes">0</span><span class="stat-label">Pastes</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon stat-icon-phones">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 10.8 19.79 19.79 0 01.07 2.18 2 2 0 012.06 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
+              </div>
+              <div class="stat-info"><span class="stat-value" id="statPhones">0</span><span class="stat-label">Phones</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="engine-status-bar" id="engineStatusBar"></div>
+
+        <div class="filter-bar" id="filterBar" style="display:flex;gap:12px;align-items:center;padding:10px 14px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;margin-bottom:14px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:180px">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.4;flex-shrink:0">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="resultFilter" placeholder="Filter results..." style="background:transparent;border:none;color:var(--text-primary);font-size:13px;outline:none;width:100%">
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <label style="font-size:11px;color:var(--text-muted);white-space:nowrap">Min Confidence:</label>
+            <input type="range" id="confidenceSlider" min="0" max="100" value="0" style="width:72px;accent-color:var(--accent-cyan)">
+            <span id="confidenceValue" style="font-size:11px;color:var(--text-muted);min-width:28px">0%</span>
+          </div>
+          <select id="sourceFilter" style="background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:6px;padding:4px 8px;font-size:12px;outline:none">
+            <option value="">All Sources</option>
+          </select>
+          <button id="themeToggle" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:7px;padding:5px 9px;cursor:pointer;color:var(--text-primary);font-size:14px" title="Toggle Dark/Light Mode">🌙</button>
+          <button id="clearCache" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:7px;padding:5px 9px;cursor:pointer;color:var(--text-primary);font-size:11px" title="Clear Result Cache">🗑 Cache</button>
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" data-tab="dashboard"   id="tab-dashboard">Dashboard <span class="tab-badge" id="badge-dashboard"></span></button>
+          <button class="tab"        data-tab="attack"      id="tab-attack">Attack Surface <span class="tab-badge" id="badge-attack"></span></button>
+          <button class="tab"        data-tab="intelligence" id="tab-intelligence">Intelligence <span class="tab-badge" id="badge-intelligence"></span></button>
+          <button class="tab"        data-tab="vulns"       id="tab-vulns">Vulnerabilities <span class="tab-badge" id="badge-vulns"></span></button>
+          <button class="tab"        data-tab="testing"     id="tab-testing" style="display:none">Testing <span class="tab-badge" id="badge-testing"></span></button>
+          <button class="tab"        data-tab="social"      id="tab-social">Social & Identity <span class="tab-badge" id="badge-social"></span></button>
+          <button class="tab"        data-tab="enumeration" id="tab-enumeration" style="display:none">Enumeration <span class="tab-badge" id="badge-enumeration"></span></button>
+          <button class="tab"        data-tab="graph"       id="tab-graph">Graph</button>
+          <button class="tab"        data-tab="timeline"    id="tab-timeline">Timeline <span class="tab-badge" id="badge-timeline"></span></button>
+          <button class="tab"        data-tab="pipeline"    id="tab-pipeline">Pipeline <span class="tab-badge" id="badge-pipeline"></span></button>
+          <button class="tab"        data-tab="raw"         id="tab-raw">Raw <span class="tab-badge" id="badge-raw"></span></button>
+          <button class="tab"        data-tab="diff"        id="tab-diff" style="display:none">Scan Diff <span class="tab-badge" id="badge-diff"></span></button>
+        </div>
+
+        <div class="tab-content" id="tabContent">
+          <div class="tab-pane active" id="pane-dashboard"></div>
+          <div class="tab-pane"        id="pane-attack"></div>
+          <div class="tab-pane"        id="pane-intelligence"></div>
+          <div class="tab-pane"        id="pane-vulns"></div>
+          <div class="tab-pane"        id="pane-testing"></div>
+          <div class="tab-pane"        id="pane-social"></div>
+          <div class="tab-pane"        id="pane-enumeration"></div>
+          <div class="tab-pane"        id="pane-graph" style="min-height:500px;position:relative"></div>
+          <div class="tab-pane"        id="pane-timeline"></div>
+          <div class="tab-pane"        id="pane-pipeline"></div>
+          <div class="tab-pane"        id="pane-raw"></div>
+          <div class="tab-pane"        id="pane-diff"></div>
+        </div>
+
+      </section>
+    </main>
+
+    
+
+    <button id="aiChatFab" class="ai-chat-fab hidden" title="Ask AI about results">
+      <span style="font-size:18px">🤖</span>
+      <span style="font-size:12px;font-weight:600">Ask AI</span>
+    </button>
+
+    <aside class="sidebar hidden" id="historySidebar">
+      <div class="sidebar-header">
+        <h3>Search History</h3>
+        <button class="sidebar-close" id="historyClose">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="sidebar-content" id="historyList">
+        <div class="empty-state">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.25">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <p>No searches yet</p>
+        </div>
+      </div>
+    </aside>
+
+    <aside class="sidebar hidden" id="schedulesSidebar">
+      <div class="sidebar-header">
+        <h3>Scheduled Scans</h3>
+        <button class="sidebar-close" id="schedulesClose">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border-color)">
+        <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">New Schedule</div>
+        <input id="schQuery" type="text" placeholder="Target (domain / email / IP...)" style="width:100%;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;color:var(--text-primary);font-size:13px;margin-bottom:8px;box-sizing:border-box;outline:none">
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <select id="schType" style="flex:1;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:7px;color:var(--text-primary);font-size:12px;outline:none">
+            <option value="domain">Domain</option>
+            <option value="email">Email</option>
+            <option value="name">Name</option>
+            <option value="company">Company</option>
+            <option value="ip">IP</option>
+          </select>
+          <select id="schInterval" style="flex:1;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:7px;color:var(--text-primary);font-size:12px;outline:none">
+            <option value="60">Every 1 hour</option>
+            <option value="360">Every 6 hours</option>
+            <option value="720">Every 12 hours</option>
+            <option value="1440">Daily</option>
+            <option value="10080">Weekly</option>
+          </select>
+        </div>
+        <input id="schLabel" type="text" placeholder="Label (optional)" style="width:100%;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;color:var(--text-primary);font-size:13px;margin-bottom:10px;box-sizing:border-box;outline:none">
+        <button id="schCreateBtn" style="width:100%;background:var(--gradient-main);background:linear-gradient(135deg,#00d4ff,#7c3aed);border:none;border-radius:8px;padding:9px;color:#000;font-weight:700;font-size:13px;cursor:pointer">
+          + Create Schedule
+        </button>
+      </div>
+      <div class="sidebar-content" id="schedulesList">
+        <div class="empty-state">
+          <p style="opacity:.35;font-size:13px">No schedules yet</p>
+        </div>
+      </div>
+    </aside>
+
+    <div class="settings-overlay hidden" id="docsOverlay">
+      <div class="settings-modal" style="max-width:860px;max-height:88vh">
+        <div class="settings-header">
+          <h2>Platform Documentation</h2>
+          <button class="settings-close" id="docsClose">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <div class="settings-body" style="overflow-y:auto;padding:22px;line-height:1.7">
+          <div id="docsContent"></div>
+        </div>
+      </div>
+    </div>
+
+         SETTINGS HUB (Tabbed)
+    <div class="settings-overlay hidden" id="settingsOverlay">
+      <div class="settings-modal settings-hub-modal">
+        <div class="settings-header">
+          <h2>⚙️ Settings Hub</h2>
+          <button class="settings-close" id="settingsClose">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="settings-tab-bar" id="settingsTabBar">
+          <button class="settings-tab active" data-tab="apikeys">🔑 API Keys</button>
+          <button class="settings-tab" data-tab="pipeline">🔄 Pipeline</button>
+          <button class="settings-tab" data-tab="timeouts">⏱️ Timeouts</button>
+          <button class="settings-tab" data-tab="integrations">🧩 Integrations</button>
+          <button class="settings-tab" data-tab="ai">🤖 AI</button>
+          <button class="settings-tab" data-tab="alerts">🔔 Alerts</button>
+          <button class="settings-tab" data-tab="monitors">📡 Monitors</button>
+          <button class="settings-tab" data-tab="branding">🎨 Branding</button>
+          <button class="settings-tab" data-tab="users">👥 Users</button>
+          <button class="settings-tab" data-tab="health">💚 Health</button>
+          <button class="settings-tab" data-tab="audit">📋 Audit</button>
+        </div>
+
+        <div class="settings-tab-content">
+          <div class="settings-pane active" id="settingsPane-apikeys">
+            <div class="settings-pane-header">
+              <h3>API Key Configuration</h3>
+              <p>Add API keys to unlock full engine capabilities. Keys are stored locally.</p>
+            </div>
+            <div class="settings-body" id="settingsBody">
+              <div class="settings-loading">Loading settings...</div>
+            </div>
+            <div class="settings-footer">
+              <button class="settings-save-btn" id="settingsSaveBtn">💾 Save Settings</button>
+              <span class="settings-status" id="settingsStatus"></span>
+            </div>
+          </div>
+
+          <div class="settings-pane" id="settingsPane-pipeline">
+            <div class="settings-pane-header">
+              <h3>🔄 Pipeline Configuration</h3>
+              <p>Configure the staged pipeline architecture. The pipeline processes engines in ordered stages — discoveries from earlier stages feed later ones automatically.</p>
+            </div>
+            <div class="settings-pane-body" id="pipelineSettingsBody">
+              <div style="margin-bottom:20px">
+                <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">Pipeline Stages</div>
+                <div style="display:grid;gap:8px">
+                  <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(34,211,238,0.04);border:1px solid rgba(34,211,238,0.12);border-radius:8px">
+                    <span style="width:24px;height:24px;border-radius:50%;background:rgba(34,211,238,0.15);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent-cyan)">1</span>
+                    <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">Reconnaissance</div><div style="font-size:11px;color:var(--text-muted)">WHOIS, DNS, Subdomains, CertTransparency, PassiveDNS, IPGeo</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(96,165,250,0.04);border:1px solid rgba(96,165,250,0.12);border-radius:8px">
+                    <span style="width:24px;height:24px;border-radius:50%;background:rgba(96,165,250,0.15);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent-blue)">2</span>
+                    <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">Enrichment</div><div style="font-size:11px;color:var(--text-muted)">HTTPX, TechDetect, SSLAnalyzer, WAFDetect, Shodan, Censys</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(167,139,250,0.04);border:1px solid rgba(167,139,250,0.12);border-radius:8px">
+                    <span style="width:24px;height:24px;border-radius:50%;background:rgba(167,139,250,0.15);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent-purple)">3</span>
+                    <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">Deep Discovery</div><div style="font-size:11px;color:var(--text-muted)">Katana, Google, DeepDork, Wayback, CloudEnum, SecretScanner</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(251,146,60,0.04);border:1px solid rgba(251,146,60,0.12);border-radius:8px">
+                    <span style="width:24px;height:24px;border-radius:50%;background:rgba(251,146,60,0.15);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fb923c">4</span>
+                    <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">Enumeration & Brute-Force</div><div style="font-size:11px;color:var(--text-muted)">Subdomain, directory, API, file, backup, hidden route brute-force (optional)</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(248,113,113,0.04);border:1px solid rgba(248,113,113,0.12);border-radius:8px">
+                    <span style="width:24px;height:24px;border-radius:50%;background:rgba(248,113,113,0.15);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent-red)">5</span>
+                    <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">Vulnerability</div><div style="font-size:11px;color:var(--text-muted)">Nuclei, Nikto, ZAPScan, SQLMap, NmapScan, CVEMap, AIVulnScanner</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(251,191,36,0.04);border:1px solid rgba(251,191,36,0.12);border-radius:8px">
+                    <span style="width:24px;height:24px;border-radius:50%;background:rgba(251,191,36,0.15);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent-amber)">6</span>
+                    <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">Intelligence</div><div style="font-size:11px;color:var(--text-muted)">BreachDetector, HIBP, DeHashed, DarkWeb, Telegram, ThreatFeed</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(244,114,182,0.04);border:1px solid rgba(244,114,182,0.12);border-radius:8px">
+                    <span style="width:24px;height:24px;border-radius:50%;background:rgba(244,114,182,0.15);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent-pink)">7</span>
+                    <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">Social / Person</div><div style="font-size:11px;color:var(--text-muted)">WhatsMyName, Blackbird, SocialMedia, PhoneLookup</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(52,211,153,0.04);border:1px solid rgba(52,211,153,0.12);border-radius:8px">
+                    <span style="width:24px;height:24px;border-radius:50%;background:rgba(52,211,153,0.15);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent-green)">8</span>
+                    <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">Correlation & Scoring</div><div style="font-size:11px;color:var(--text-muted)">Dedup, rule correlations, threat score, IOCs, MITRE, timeline, entity graph</div></div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(139,92,246,0.04);border:1px solid rgba(139,92,246,0.12);border-radius:8px">
+                    <span style="width:24px;height:24px;border-radius:50%;background:rgba(139,92,246,0.15);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#a78bfa">9</span>
+                    <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">AI Enrichment</div><div style="font-size:11px;color:var(--text-muted)">Deep leak hunt, FP filter, vuln analysis, attack path, executive summary</div></div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="margin-bottom:20px">
+                <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">Scan Profiles</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
+                  <div style="padding:12px;background:var(--bg-card);border:1px solid rgba(34,211,238,0.2);border-radius:8px">
+                    <div style="font-size:13px;font-weight:700;color:var(--accent-cyan)">Full Deep Scan</div>
+                    <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Stages 1-9 | All engines | 15-45 min</div>
+                  </div>
+                  <div style="padding:12px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:8px">
+                    <div style="font-size:13px;font-weight:700;color:var(--accent-green)">Quick Recon</div>
+                    <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Stages 1-2 | Passive only | 2-5 min</div>
+                  </div>
+                  <div style="padding:12px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:8px">
+                    <div style="font-size:13px;font-weight:700;color:var(--accent-purple)">Passive Only</div>
+                    <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Stages 1,5,6,7 | Stealth | 5-15 min</div>
+                  </div>
+                  <div style="padding:12px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:8px">
+                    <div style="font-size:13px;font-weight:700;color:var(--accent-red)">Vuln Focus</div>
+                    <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Stages 1,2,4,5,8,9 | Security | 10-30 min</div>
+                  </div>
+                  <div style="padding:12px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:8px">
+                    <div style="font-size:13px;font-weight:700;color:var(--accent-amber)">Intel Focus</div>
+                    <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Stages 1,5,6,7 | Breaches | 5-10 min</div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="padding:12px;background:rgba(34,211,238,0.04);border:1px solid rgba(34,211,238,0.12);border-radius:8px;font-size:12px;color:var(--text-secondary);line-height:1.6">
+                <strong style="color:var(--accent-cyan)">How it works:</strong> Each stage's engines run in parallel. After each stage, discoveries (subdomains, IPs, emails, etc.) are ingested into the shared ScanContext. Later-stage engines automatically receive these discoveries as their targets. For example, HTTPX in Stage 2 probes all subdomains found in Stage 1, and Nuclei in Stage 5 scans all live URLs from Stage 2, and BruteForce in Stage 4 discovers hidden directories and API endpoints.
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-pane" id="settingsPane-timeouts">
+            <div class="settings-pane-header">
+              <h3>⏱️ Engine Timeout Configuration</h3>
+              <p>Set custom timeout values per engine. Changes apply on the next scan.</p>
+            </div>
+            <div class="settings-pane-body" id="timeoutsBody">
+              <div class="settings-loading">Loading engines...</div>
+            </div>
+            <div class="settings-footer">
+              <button class="settings-save-btn" id="timeoutsSaveBtn">💾 Save Timeouts</button>
+              <button class="settings-save-btn" id="timeoutsResetBtn" style="background:rgba(248,113,113,0.1);color:#f87171;border-color:rgba(248,113,113,0.2)">🔄 Reset to Defaults</button>
+              <span class="settings-status" id="timeoutsStatus"></span>
+            </div>
+          </div>
+
+          <div class="settings-pane" id="settingsPane-ai">
+            <div class="settings-pane-header">
+              <h3>🤖 AI Intelligence Layer</h3>
+              <p>Multi-provider AI: choose between Ollama (local) or Claude API (cloud). Engine selection, real-time insights, deep correlation, attack paths, and executive summaries.</p>
+            </div>
+            <div class="settings-pane-body" id="aiBody">
+              <div class="settings-loading">Loading AI settings...</div>
+            </div>
+            <div class="settings-footer">
+              <button class="settings-save-btn" id="aiSaveBtn">💾 Save AI Settings</button>
+              <span class="settings-status" id="aiStatus"></span>
+            </div>
+          </div>
+
+          <div class="settings-pane" id="settingsPane-alerts">
+            <div class="settings-pane-header">
+              <h3>🔔 Alert Rules</h3>
+              <p>Configure alert rules to get notified when scan results match conditions. Supports webhooks, Slack, Discord.</p>
+            </div>
+            <div class="settings-pane-body" id="alertsBody">
+              <div class="settings-loading">Loading alerts...</div>
+            </div>
+            <div class="settings-footer">
+              <button class="settings-save-btn" id="alertCreateBtn">➕ New Alert Rule</button>
+              <span class="settings-status" id="alertsStatus"></span>
+            </div>
+          </div>
+
+          <div class="settings-pane" id="settingsPane-monitors">
+            <div class="settings-pane-header">
+              <h3>📡 Continuous Monitoring</h3>
+              <p>Set up lightweight continuous monitoring to track changes over time with delta scans.</p>
+            </div>
+            <div class="settings-pane-body" id="monitorsBody">
+              <div class="settings-loading">Loading monitors...</div>
+            </div>
+            <div class="settings-footer">
+              <button class="settings-save-btn" id="monitorCreateBtn">➕ New Monitor</button>
+              <span class="settings-status" id="monitorsStatus"></span>
+            </div>
+          </div>
+
+          <div class="settings-pane" id="settingsPane-integrations">
+            <div class="settings-pane-header">
+              <h3>🧩 Tool Integrations</h3>
+              <p>Install, manage and integrate external tools. Supports GitHub, brew, pip3, npm, and go install.</p>
+            </div>
+            <div class="settings-pane-body" id="integrationsBody">
+              <div class="settings-loading">Loading tools...</div>
+            </div>
+            <div class="settings-footer">
+              <button class="settings-save-btn" id="integrationAddBtn">➕ Add Custom Tool</button>
+              <span class="settings-status" id="integrationsStatus"></span>
+            </div>
+          </div>
+
+          <div class="settings-pane" id="settingsPane-branding">
+            <div class="settings-pane-header">
+              <h3>🎨 Report Branding</h3>
+              <p>Customize DOCX reports with your company logo and name.</p>
+            </div>
+            <div class="settings-pane-body" id="brandingBody">
+              <div style="margin-bottom:16px">
+                <label style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px">Company Name</label>
+                <input type="text" id="brandingCompanyName" placeholder="Your Company" style="width:100%;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;color:var(--text-primary);font-size:13px">
+              </div>
+              <div style="margin-bottom:16px">
+                <label style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px">Tagline</label>
+                <input type="text" id="brandingTagline" placeholder="Your tagline (optional)" style="width:100%;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;color:var(--text-primary);font-size:13px">
+              </div>
+              <div style="margin-bottom:16px">
+                <label style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:6px">Company Logo</label>
+                <input type="file" id="brandingLogoFile" accept="image/png,image/jpeg" style="font-size:12px">
+                <div id="brandingLogoPreview" style="margin-top:8px"></div>
+              </div>
+            </div>
+            <div class="settings-footer">
+              <button class="settings-save-btn" id="brandingSaveBtn">💾 Save Branding</button>
+              <span class="settings-status" id="brandingStatus"></span>
+            </div>
+          </div>
+
+          <div class="settings-pane" id="settingsPane-users">
+            <div class="settings-pane-header">
+              <h3>👥 User Management</h3>
+              <p>Manage platform users and roles (admin, analyst, viewer).</p>
+            </div>
+            <div class="settings-pane-body" id="usersBody">
+              <div class="settings-loading">Loading users...</div>
+            </div>
+          </div>
+
+          <div class="settings-pane" id="settingsPane-health">
+            <div class="settings-pane-header">
+              <h3>💚 Engine Health</h3>
+              <p>Monitor engine status, response times, and API key availability.</p>
+            </div>
+            <div class="settings-pane-body" id="healthBody">
+              <div style="text-align:center;padding:20px">
+                <button class="action-btn primary" onclick="showEngineHealthModal()" style="font-size:13px">Open Full Health Dashboard</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-pane" id="settingsPane-audit">
+            <div class="settings-pane-header">
+              <h3>📋 Audit Log</h3>
+              <p>Track platform activity — scans, exports, logins, and configuration changes.</p>
+            </div>
+            <div class="settings-pane-body" id="auditBody">
+              <div style="text-align:center;padding:20px">
+                <button class="action-btn primary" onclick="showAuditLogModal()" style="font-size:13px">Open Full Audit Log</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <section class="bf-fullpage hidden" id="bruteforceSection">
+    <div class="bf-fullpage-header">
+      <div class="bf-fullpage-title">
+        <span class="bf-title-icon">🔨</span>
+        <div>
+          <h2>Brute-Force Scan</h2>
+          <p class="bf-target-label">Target: <span id="bfTargetDomain" class="gradient-text">—</span></p>
+        </div>
+      </div>
+      <div class="bf-fullpage-controls">
+        <div class="bf-phase-indicator" id="bfPhaseIndicator">
+          <div class="bf-phase active" id="bfPhase1"><span class="bf-phase-dot"></span> Brute-Force</div>
+          <div class="bf-phase-arrow">→</div>
+          <div class="bf-phase" id="bfPhase2"><span class="bf-phase-dot"></span> OSINT Analysis</div>
+          <div class="bf-phase-arrow">→</div>
+          <div class="bf-phase" id="bfPhase3"><span class="bf-phase-dot"></span> Complete</div>
+        </div>
+        <button class="bf-stop-btn" id="bfStopBtn">⏹ Stop Scan</button>
+        <span class="bf-elapsed" id="bfElapsed">0.0s</span>
+      </div>
+    </div>
+
+    <div class="bf-fullpage-body">
+      <div class="bf-terminal">
+        <div class="bf-terminal-header">
+          <div class="console-dots">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+          </div>
+          <span class="bf-terminal-title">Brute-Force Engine v2.0 — Live Verbose Output</span>
+          <div class="bf-terminal-stats">
+            <span id="bfStatProbes">0</span> probes · <span id="bfStatHits">0</span> hits
+          </div>
+        </div>
+        <div class="bf-mode-progress" id="bfModeProgress">
+          <div class="bf-mode-bar" id="bfModeSubdomain">
+            <span class="bf-mode-label">🌐 Subdomain</span>
+            <div class="bf-mode-track"><div class="bf-mode-fill" style="width:0%"></div></div>
+            <span class="bf-mode-pct">0%</span>
+          </div>
+          <div class="bf-mode-bar" id="bfModeDirectory">
+            <span class="bf-mode-label">📁 Directory</span>
+            <div class="bf-mode-track"><div class="bf-mode-fill" style="width:0%"></div></div>
+            <span class="bf-mode-pct">0%</span>
+          </div>
+          <div class="bf-mode-bar" id="bfModeApi">
+            <span class="bf-mode-label">🔌 API</span>
+            <div class="bf-mode-track"><div class="bf-mode-fill" style="width:0%"></div></div>
+            <span class="bf-mode-pct">0%</span>
+          </div>
+          <div class="bf-mode-bar" id="bfModeBackup">
+            <span class="bf-mode-label">💾 Backup</span>
+            <div class="bf-mode-track"><div class="bf-mode-fill" style="width:0%"></div></div>
+            <span class="bf-mode-pct">0%</span>
+          </div>
+          <div class="bf-mode-bar" id="bfModeHidden">
+            <span class="bf-mode-label">🕵️ Hidden</span>
+            <div class="bf-mode-track"><div class="bf-mode-fill" style="width:0%"></div></div>
+            <span class="bf-mode-pct">0%</span>
+          </div>
+        </div>
+        <div class="bf-terminal-body" id="bfTerminalBody"></div>
+        <div class="bf-discovery-feed" id="bfDiscoveryFeed">
+          <div class="bf-discovery-header">🎯 Live Discoveries <span id="bfDiscoveryCount">0</span></div>
+          <div class="bf-discovery-list" id="bfDiscoveryList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bf-fullpage-footer">
+      <button class="bf-back-btn" id="bfBackBtn">← Back to Search</button>
+      <button class="bf-view-results-btn hidden" id="bfViewResultsBtn">📊 View Full Results</button>
+    </div>
+  </section>
+
+  <div class="lif-overlay hidden" id="liveConsole">
+    <div class="lif-panel">
+
+      <div class="lif-topbar">
+        <div class="lif-topbar-left">
+          <div class="lif-logo-mark">⬡</div>
+          <div>
+            <div class="lif-title">CyberInt <span class="lif-title-sub">— Pipeline Command Center</span></div>
+            <div class="lif-corr-label" id="lifCorrLabel"></div>
+          </div>
+        </div>
+        <div class="lif-topbar-center">
+          <div class="lif-progress-track">
+            <div class="lif-progress-fill" id="consoleProgressBar" style="width:0%"></div>
+          </div>
+          <span class="lif-engine-count" id="consoleEngineCount">0 / 0 engines</span>
+        </div>
+        <div class="lif-topbar-right">
+          <span class="lif-elapsed" id="consoleElapsed">0.0s</span>
+          <span class="lif-wave-badge hidden" id="consoleWaveBadge">Wave <span id="consoleWaveNum">0</span></span>
+          <button class="lif-stop-btn hidden" id="consoleStopBtn">Stop</button>
+          <button class="lif-close-btn" id="consoleMinimize" title="Close">✕</button>
+        </div>
+      </div>
+
+      <div class="pipeline-flow" id="pipelineFlow">
+      </div>
+
+      <div class="lif-stats-bar">
+        <div class="lif-stat-item">
+          <span class="lif-stat-val" id="liveStatTotal">0</span>
+          <span class="lif-stat-lbl">Results</span>
+        </div>
+        <div class="lif-stat-sep"></div>
+        <div class="lif-stat-item">
+          <span class="lif-stat-val accent-cyan" id="liveStatSubdomains">0</span>
+          <span class="lif-stat-lbl">Subdomains</span>
+        </div>
+        <div class="lif-stat-sep"></div>
+        <div class="lif-stat-item">
+          <span class="lif-stat-val accent-purple" id="liveStatEmails">0</span>
+          <span class="lif-stat-lbl">Emails</span>
+        </div>
+        <div class="lif-stat-sep"></div>
+        <div class="lif-stat-item">
+          <span class="lif-stat-val accent-red" id="liveStatBreaches">0</span>
+          <span class="lif-stat-lbl">Breaches</span>
+        </div>
+        <div class="lif-stat-sep"></div>
+        <div class="lif-stat-item">
+          <span class="lif-stat-val accent-green" id="liveStatSocial">0</span>
+          <span class="lif-stat-lbl">Social</span>
+        </div>
+        <div class="lif-stat-sep"></div>
+        <div class="lif-stat-item">
+          <span class="lif-stat-val accent-orange" id="liveStatCVEs">0</span>
+          <span class="lif-stat-lbl">CVEs</span>
+        </div>
+        <div class="lif-stat-sep"></div>
+        <div class="lif-stat-item">
+          <span class="lif-stat-val accent-cyan" id="liveStatLiveUrls">0</span>
+          <span class="lif-stat-lbl">Live URLs</span>
+        </div>
+        <div class="lif-stat-sep"></div>
+        <div class="lif-stat-item">
+          <span class="lif-stat-val accent-purple" id="liveStatPorts">0</span>
+          <span class="lif-stat-lbl">Ports</span>
+        </div>
+        <div class="lif-stat-sep"></div>
+        <div class="lif-stat-item">
+          <span class="lif-stat-val accent-red" id="liveStatTechs">0</span>
+          <span class="lif-stat-lbl">Techs</span>
+        </div>
+      </div>
+
+      <div class="lif-body">
+
+        <div class="lif-left-panel" id="lifLeftPanel">
+          <div class="lif-left-header">
+            <span id="lifLeftTitle">Engines</span>
+            <span class="lif-stage-progress" id="stageProgressLabel">0/0</span>
+          </div>
+          <div class="lif-engine-tracker" id="consoleEngineTracker"></div>
+        </div>
+
+        <div class="lif-right-panel">
+          <div class="pipeline-discovery" id="pipelineDiscovery">
+            <div class="pipeline-discovery-header">
+              <span>Live Discoveries</span>
+              <span class="pipeline-discovery-count" id="discoveryCount">0</span>
+            </div>
+            <div class="pipeline-discovery-feed" id="discoveryFeed"></div>
+          </div>
+
+          <div class="lif-log-section">
+            <div class="lif-log-toggle" id="logToggle">
+              <span>Console Log</span>
+              <span class="lif-log-toggle-icon" id="logToggleIcon">&#x25BE;</span>
+            </div>
+            <div class="lif-log-content" id="logContent">
+              <div class="lif-log-filters" id="consoleLogFilters">
+                <button class="lif-filter-btn active" data-filter="all">All</button>
+                <button class="lif-filter-btn" data-filter="success">Success</button>
+                <button class="lif-filter-btn" data-filter="error">Errors</button>
+                <button class="lif-filter-btn" data-filter="warning">Warn</button>
+                <button class="lif-filter-btn" data-filter="system">System</button>
+              </div>
+              <div class="lif-log-body" id="consoleBody"></div>
+            </div>
+          </div>
+
+          <div class="lif-status-bar">
+            <div class="lif-status-dot-wrap" id="consoleStatus">
+              <div class="lif-pulse-dot"></div>
+              <span class="lif-status-text">Initializing...</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

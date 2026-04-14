@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Config (API keys, secrets, user accounts, local settings)
+config/
+
+# Scan results and history
+scan_history/
+reports/
+cache/
+data/
+
+# Sample reports with real data
+*.docx
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment
+.env
+.env.local
+
+# Claude Code
+.claude/

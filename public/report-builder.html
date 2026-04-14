@@ -1,0 +1,3958 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CyberInt -- Report Builder</title>
+  <meta name="description" content="OSINT report builder with drag-and-drop section customization, template management, and DOCX export.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    /* ========================================
+       RESET & BASE
+    ======================================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0a0e17;
+      color: #e6edf3;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+    /* ========================================
+       ANIMATED BACKGROUND
+    ======================================== */
+    .bg-grid {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: linear-gradient(rgba(0,212,170,0.03) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(0,212,170,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+    .bg-glow {
+      position: fixed; z-index: 0; pointer-events: none; border-radius: 50%;
+      filter: blur(140px); opacity: 0.1;
+    }
+    .bg-glow-1 { width: 700px; height: 700px; top: -200px; left: -100px; background: #00d4aa; }
+    .bg-glow-2 { width: 600px; height: 600px; bottom: -150px; right: -100px; background: #7c3aed; }
+
+    /* ========================================
+       TOP BAR (56px)
+    ======================================== */
+    .rb-topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: 56px; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; gap: 12px;
+      background: #0d1117; border-bottom: 1px solid #21262d;
+      backdrop-filter: blur(12px);
+    }
+    .rb-topbar-left { display: flex; align-items: center; gap: 8px; min-width: 200px; }
+    .rb-topbar-center { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: center; }
+    .rb-topbar-right { display: flex; align-items: center; gap: 8px; min-width: 200px; justify-content: flex-end; }
+
+    .rb-logo {
+      display: flex; align-items: center; gap: 10px;
+      text-decoration: none; color: inherit;
+    }
+    .rb-logo-icon {
+      width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+      background: rgba(0,212,170,0.08); border-radius: 8px;
+    }
+    .rb-logo-text { display: flex; flex-direction: column; line-height: 1.2; }
+    .rb-logo-title {
+      font-family: 'Space Grotesk', sans-serif; font-weight: 700;
+      font-size: 14px; letter-spacing: 1.5px; color: #e6edf3;
+    }
+    .rb-logo-title .accent { color: #00d4aa; }
+    .rb-logo-sub { font-size: 10px; color: #7d8590; letter-spacing: 0.5px; }
+
+    /* Session info badge */
+    .rb-session-info {
+      display: flex; align-items: center; gap: 8px; font-size: 11px; color: #7d8590;
+      margin-left: 12px; padding-left: 12px; border-left: 1px solid #21262d;
+    }
+    .rb-session-info .session-query {
+      color: #e6edf3; font-weight: 500; max-width: 140px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .rb-session-info .session-type {
+      background: rgba(0,212,170,0.12); color: #00d4aa; padding: 1px 6px;
+      border-radius: 4px; font-size: 10px; font-weight: 500; text-transform: uppercase;
+    }
+    .rb-session-info .session-results { color: #7d8590; }
+    .rb-session-info .session-score {
+      padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 600;
+    }
+    .score-low { background: rgba(63,185,80,0.15); color: #3fb950; }
+    .score-medium { background: rgba(210,153,34,0.15); color: #d29922; }
+    .score-high { background: rgba(219,109,40,0.15); color: #db6d28; }
+    .score-critical { background: rgba(248,81,73,0.15); color: #f85149; }
+
+    /* Template selector */
+    .rb-template-selector { display: flex; align-items: center; gap: 6px; }
+    .rb-template-label {
+      font-size: 11px; font-weight: 500; color: #7d8590; text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .rb-select-wrap { position: relative; }
+    .rb-select {
+      appearance: none; background: #161b22; border: 1px solid #30363d;
+      color: #e6edf3; padding: 6px 30px 6px 10px; border-radius: 6px;
+      font-size: 12px; font-family: inherit; cursor: pointer; min-width: 180px;
+      outline: none; transition: border-color 0.2s;
+    }
+    .rb-select:hover { border-color: #484f58; }
+    .rb-select:focus { border-color: #00d4aa; box-shadow: 0 0 0 2px rgba(0,212,170,0.15); }
+    .rb-select optgroup { background: #161b22; color: #7d8590; font-weight: 600; }
+    .rb-select option { background: #161b22; color: #e6edf3; padding: 4px 8px; }
+    .rb-select-chevron {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      color: #7d8590; pointer-events: none;
+    }
+
+    /* Buttons */
+    .rb-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;
+      border: 1px solid #30363d; border-radius: 6px; font-size: 12px;
+      font-family: inherit; font-weight: 500; cursor: pointer;
+      text-decoration: none; transition: all 0.2s; white-space: nowrap;
+    }
+    .rb-btn-ghost {
+      background: transparent; color: #7d8590; border-color: #30363d;
+    }
+    .rb-btn-ghost:hover { background: #161b22; color: #e6edf3; border-color: #484f58; }
+    .rb-btn-primary {
+      background: #00d4aa; color: #0a0e17; border-color: #00d4aa; font-weight: 600;
+    }
+    .rb-btn-primary:hover { background: #00eabb; border-color: #00eabb; transform: translateY(-1px); }
+    .rb-btn-primary:active { transform: translateY(0); }
+    .rb-btn-danger {
+      background: rgba(248,81,73,0.1); color: #f85149; border-color: rgba(248,81,73,0.3);
+    }
+    .rb-btn-danger:hover { background: rgba(248,81,73,0.2); border-color: rgba(248,81,73,0.5); }
+
+    /* ========================================
+       WORKSPACE (3-column layout)
+    ======================================== */
+    .rb-workspace {
+      position: fixed; top: 56px; left: 0; right: 0; bottom: 0;
+      display: flex; z-index: 1;
+    }
+
+    /* ========================================
+       LEFT SIDEBAR (240px)
+    ======================================== */
+    .rb-sidebar {
+      width: 240px; min-width: 240px; max-width: 240px;
+      background: #0d1117; border-right: 1px solid #21262d;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .rb-sidebar-header {
+      padding: 12px; border-bottom: 1px solid #21262d; flex-shrink: 0;
+    }
+    .rb-sidebar-title {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 600; color: #e6edf3; margin-bottom: 8px;
+    }
+    .rb-sidebar-search {
+      position: relative; display: flex; align-items: center;
+    }
+    .rb-sidebar-search svg {
+      position: absolute; left: 8px; color: #484f58; pointer-events: none;
+    }
+    .rb-sidebar-search-input {
+      width: 100%; background: #161b22; border: 1px solid #21262d;
+      color: #e6edf3; padding: 6px 8px 6px 28px; border-radius: 6px;
+      font-size: 12px; font-family: inherit; outline: none;
+      transition: border-color 0.2s;
+    }
+    .rb-sidebar-search-input:focus { border-color: #00d4aa; }
+    .rb-sidebar-search-input::placeholder { color: #484f58; }
+
+    .rb-sidebar-sections {
+      flex: 1; overflow-y: auto; padding: 8px;
+    }
+
+    /* Palette groups */
+    .rb-palette-group { margin-bottom: 12px; }
+    .rb-palette-group-label {
+      font-size: 10px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 1px; color: #484f58; padding: 4px 8px; margin-bottom: 4px;
+    }
+
+    /* Palette items */
+    .rb-palette-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 8px; border-radius: 8px; cursor: pointer;
+      transition: all 0.15s; position: relative;
+      border: 1px solid transparent;
+    }
+    .rb-palette-item:hover { background: #161b22; border-color: #21262d; }
+    .rb-palette-item:hover .rb-palette-add { opacity: 1; }
+
+    .rb-palette-icon {
+      width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+      background: rgba(0,212,170,0.06); border-radius: 6px; flex-shrink: 0;
+      color: #7d8590; font-size: 14px;
+    }
+    .rb-palette-icon svg { color: #7d8590; }
+    .rb-palette-icon--red { background: rgba(248,81,73,0.08); }
+    .rb-palette-icon--red svg { color: #f85149; }
+    .rb-palette-icon--amber { background: rgba(210,153,34,0.08); }
+    .rb-palette-icon--amber svg { color: #d29922; }
+    .rb-palette-icon--cyan { background: rgba(0,212,170,0.08); }
+    .rb-palette-icon--cyan svg { color: #00d4aa; }
+    .rb-palette-icon--purple { background: rgba(124,58,237,0.08); }
+    .rb-palette-icon--purple svg { color: #a371f7; }
+    .rb-palette-icon--green { background: rgba(63,185,80,0.08); }
+    .rb-palette-icon--green svg { color: #3fb950; }
+    .rb-palette-icon--blue { background: rgba(56,139,253,0.08); }
+    .rb-palette-icon--blue svg { color: #388bfd; }
+
+    .rb-palette-info { flex: 1; overflow: hidden; min-width: 0; }
+    .rb-palette-name {
+      font-size: 12px; font-weight: 500; color: #e6edf3;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .rb-palette-desc {
+      font-size: 10px; color: #484f58;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .rb-palette-count {
+      font-size: 10px; color: #00d4aa; font-weight: 500; margin-left: 4px;
+    }
+
+    .rb-palette-add {
+      width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+      background: rgba(0,212,170,0.1); border: none; border-radius: 4px;
+      color: #00d4aa; cursor: pointer; opacity: 0; transition: all 0.15s; flex-shrink: 0;
+    }
+    .rb-palette-add:hover { background: rgba(0,212,170,0.25); transform: scale(1.1); }
+
+    .rb-palette-check {
+      width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+      color: #3fb950; font-size: 13px; flex-shrink: 0;
+    }
+
+    .rb-palette-item-dimmed {
+      opacity: 0.4; cursor: default;
+    }
+    .rb-palette-item-dimmed:hover { background: transparent; }
+    .rb-palette-item-dimmed .rb-palette-add { display: none; }
+
+    .rb-palette-item-hidden { display: none; }
+
+    /* ========================================
+       CENTER CANVAS
+    ======================================== */
+    .rb-canvas-wrap {
+      flex: 1; display: flex; flex-direction: column;
+      overflow-y: auto; min-width: 0;
+      background: linear-gradient(135deg, #0a0e17 0%, #0d1220 50%, #0a0e17 100%);
+    }
+    .rb-canvas {
+      flex: 1; padding: 24px 28px; min-height: 100%;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+
+    /* Empty state */
+    .rb-canvas-empty {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 20px;
+      border: 2px dashed #30363d; border-radius: 16px;
+      margin: 24px; padding: 60px 40px; min-height: 400px;
+      background: rgba(13,17,23,0.5);
+      transition: border-color 0.3s, background 0.3s;
+    }
+    .rb-canvas-empty:hover {
+      border-color: rgba(0,212,170,0.3);
+      background: rgba(0,212,170,0.02);
+    }
+    .rb-canvas-empty-icon { color: #484f58; }
+    .rb-canvas-empty-text {
+      font-size: 15px; color: #7d8590; text-align: center; max-width: 340px;
+      line-height: 1.6;
+    }
+    .rb-canvas-empty-text strong { color: #00d4aa; }
+    .rb-canvas-empty-hint {
+      font-size: 12px; color: #484f58;
+    }
+
+    /* Canvas section number indicator */
+    .canvas-card-num {
+      width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+      background: rgba(0,212,170,0.08); border-radius: 50%;
+      font-size: 10px; font-weight: 700; color: #00d4aa; flex-shrink: 0;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Canvas cards */
+    .canvas-card {
+      display: flex; align-items: center; gap: 12px;
+      background: linear-gradient(135deg, #161b22 0%, #1a1f28 100%);
+      border: 1px solid #21262d; border-radius: 10px;
+      padding: 12px 14px; cursor: pointer; user-select: none;
+      transition: all 0.2s ease; position: relative; flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .canvas-card:hover {
+      border-color: #388bfd40; background: linear-gradient(135deg, #1c2129 0%, #1f2530 100%);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      transform: translateX(2px);
+    }
+    .canvas-card-selected {
+      border-color: #00d4aa; border-left: 3px solid #00d4aa;
+      box-shadow: 0 0 16px rgba(0,212,170,0.12), 0 2px 8px rgba(0,0,0,0.2);
+      background: linear-gradient(135deg, #161b22 0%, #13211d 100%);
+    }
+    .canvas-card-dragging {
+      opacity: 0.4; border-style: dashed;
+    }
+    .canvas-card.drag-over-top {
+      box-shadow: 0 -3px 0 0 #00d4aa, 0 -6px 12px rgba(0,212,170,0.15);
+    }
+    .canvas-card.drag-over-bottom {
+      box-shadow: 0 3px 0 0 #00d4aa, 0 6px 12px rgba(0,212,170,0.15);
+    }
+
+    .card-drag-handle {
+      width: 18px; display: flex; align-items: center; justify-content: center;
+      font-size: 14px; color: #30363d; cursor: grab; flex-shrink: 0;
+      letter-spacing: 2px; line-height: 1;
+      transition: color 0.15s;
+    }
+    .canvas-card:hover .card-drag-handle { color: #484f58; }
+    .card-drag-handle:active { cursor: grabbing; color: #00d4aa; }
+
+    .card-body {
+      flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0;
+    }
+    .card-icon {
+      width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+      background: rgba(0,212,170,0.08); border-radius: 8px; flex-shrink: 0;
+      font-size: 16px;
+    }
+    .card-info { flex: 1; min-width: 0; }
+    .card-title {
+      font-size: 13px; font-weight: 600; color: #e6edf3;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      letter-spacing: 0.2px;
+    }
+    .card-desc {
+      font-size: 11px; color: #7d8590; margin-top: 1px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .card-badge {
+      font-size: 10px; font-weight: 600; color: #00d4aa;
+      background: rgba(0,212,170,0.12); padding: 3px 10px;
+      border-radius: 12px; white-space: nowrap; flex-shrink: 0;
+      border: 1px solid rgba(0,212,170,0.15);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .card-actions {
+      display: flex; align-items: center; gap: 2px; flex-shrink: 0;
+      opacity: 0.5; transition: opacity 0.15s;
+    }
+    .canvas-card:hover .card-actions { opacity: 1; }
+    .canvas-card-selected .card-actions { opacity: 1; }
+    .card-btn {
+      width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+      background: transparent; border: none; border-radius: 6px;
+      color: #484f58; cursor: pointer; font-size: 14px;
+      transition: all 0.15s;
+    }
+    .card-btn.configure:hover { background: rgba(0,212,170,0.12); color: #00d4aa; }
+    .card-btn.remove:hover { background: rgba(248,81,73,0.12); color: #f85149; }
+
+    /* ========================================
+       RIGHT PROPERTIES PANEL (320px)
+    ======================================== */
+    .rb-properties {
+      width: 0; min-width: 0; overflow: hidden;
+      background: #0d1117; border-left: 1px solid #21262d;
+      display: flex; flex-direction: column;
+      transition: width 0.25s ease, min-width 0.25s ease;
+    }
+    .rb-properties.open {
+      width: 340px; min-width: 340px;
+    }
+
+    .rb-properties-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-bottom: 1px solid #21262d; flex-shrink: 0;
+      background: linear-gradient(180deg, rgba(0,212,170,0.03) 0%, transparent 100%);
+    }
+    .rb-properties-header-left {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .props-header-icon { font-size: 16px; }
+    .props-header-title { font-size: 13px; font-weight: 600; color: #e6edf3; }
+    .props-close-btn {
+      width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+      background: transparent; border: none; border-radius: 4px;
+      color: #7d8590; cursor: pointer; font-size: 16px; transition: all 0.15s;
+    }
+    .props-close-btn:hover { background: #161b22; color: #e6edf3; }
+
+    .rb-properties-body {
+      flex: 1; overflow-y: auto; padding: 14px;
+    }
+
+    .rb-properties-empty {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 40px 20px; color: #30363d; text-align: center;
+    }
+    .rb-properties-empty svg { margin-bottom: 12px; color: #21262d; }
+    .rb-properties-empty-text { font-size: 12px; color: #484f58; }
+
+    /* Property form groups */
+    .props-group { margin-bottom: 16px; }
+    .props-label {
+      display: block; font-size: 11px; font-weight: 500; color: #7d8590;
+      text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;
+    }
+    .props-input {
+      width: 100%; background: #161b22; border: 1px solid #21262d;
+      color: #e6edf3; padding: 7px 10px; border-radius: 6px;
+      font-size: 12px; font-family: inherit; outline: none;
+      transition: border-color 0.2s;
+    }
+    .props-input:focus { border-color: #00d4aa; }
+    .props-input::placeholder { color: #30363d; }
+
+    .props-textarea {
+      width: 100%; background: #161b22; border: 1px solid #21262d;
+      color: #e6edf3; padding: 8px 10px; border-radius: 6px;
+      font-size: 12px; font-family: inherit; outline: none;
+      resize: vertical; min-height: 80px; line-height: 1.5;
+      transition: border-color 0.2s;
+    }
+    .props-textarea:focus { border-color: #00d4aa; }
+    .props-textarea::placeholder { color: #30363d; }
+    .props-textarea-large { min-height: 140px; }
+
+    /* Toggle rows */
+    .props-toggle-row {
+      display: flex; align-items: center; gap: 8px;
+      cursor: pointer; font-size: 12px; color: #e6edf3;
+      padding: 4px 0;
+    }
+    .props-checkbox {
+      width: 14px; height: 14px; accent-color: #00d4aa; cursor: pointer;
+    }
+    .props-toggles { display: flex; flex-direction: column; gap: 2px; }
+
+    .props-hint {
+      font-size: 11px; color: #484f58; margin-top: 4px; font-style: italic;
+    }
+    .props-hint-warn { color: #d29922; }
+
+    /* Severity/filter pills */
+    .props-pills {
+      display: flex; flex-wrap: wrap; gap: 4px;
+    }
+    .props-pill {
+      padding: 3px 10px; border-radius: 12px; border: 1px solid #30363d;
+      background: transparent; color: #7d8590; font-size: 10px; font-weight: 500;
+      cursor: pointer; font-family: inherit; transition: all 0.15s;
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .props-pill:hover { border-color: #484f58; color: #e6edf3; }
+    .props-pill-active {
+      background: rgba(0,212,170,0.12); border-color: rgba(0,212,170,0.4);
+      color: #00d4aa;
+    }
+    .props-pill-active:hover { background: rgba(0,212,170,0.2); }
+
+    /* Severity-specific active pill colors */
+    .props-pill-sev-critical.props-pill-active {
+      background: rgba(248,81,73,0.12); border-color: rgba(248,81,73,0.4); color: #f85149;
+    }
+    .props-pill-sev-high.props-pill-active {
+      background: rgba(219,109,40,0.12); border-color: rgba(219,109,40,0.4); color: #db6d28;
+    }
+    .props-pill-sev-medium.props-pill-active {
+      background: rgba(210,153,34,0.12); border-color: rgba(210,153,34,0.4); color: #d29922;
+    }
+    .props-pill-sev-low.props-pill-active {
+      background: rgba(63,185,80,0.12); border-color: rgba(63,185,80,0.4); color: #3fb950;
+    }
+    .props-pill-sev-info.props-pill-active {
+      background: rgba(56,139,253,0.12); border-color: rgba(56,139,253,0.4); color: #388bfd;
+    }
+
+    /* Item list (scrollable checklist) */
+    .props-list-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 6px; font-size: 11px; color: #7d8590;
+    }
+    .props-list-header-actions { display: flex; gap: 6px; }
+    .props-mini-btn {
+      background: transparent; border: none; color: #00d4aa;
+      font-size: 10px; font-family: inherit; cursor: pointer;
+      text-decoration: underline; padding: 0;
+    }
+    .props-mini-btn:hover { color: #00eabb; }
+
+    .props-item-list {
+      max-height: 400px; overflow-y: auto; border: 1px solid #21262d;
+      border-radius: 6px; background: #0d1117;
+    }
+    .props-item-row {
+      display: flex; align-items: flex-start; gap: 6px;
+      padding: 6px 8px; transition: background 0.1s;
+      border-bottom: 1px solid #161b22; font-size: 11px;
+      flex-wrap: wrap;
+    }
+    .props-item-row:last-child { border-bottom: none; }
+    .props-item-row:hover { background: #161b22; }
+    .props-item-check {
+      width: 13px; height: 13px; accent-color: #00d4aa; cursor: pointer; flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .severity-badge {
+      font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 4px;
+      text-transform: uppercase; letter-spacing: 0.3px; white-space: nowrap; flex-shrink: 0;
+    }
+    .sev-critical { background: rgba(248,81,73,0.15); color: #f85149; }
+    .sev-high { background: rgba(219,109,40,0.15); color: #db6d28; }
+    .sev-medium { background: rgba(210,153,34,0.15); color: #d29922; }
+    .sev-low { background: rgba(63,185,80,0.15); color: #3fb950; }
+    .sev-info { background: rgba(56,139,253,0.15); color: #388bfd; }
+
+    .props-item-title {
+      flex: 1; min-width: 0; color: #e6edf3;
+      line-height: 1.4; word-break: break-word;
+    }
+    .props-item-source {
+      color: #484f58; font-size: 10px; flex-shrink: 0;
+      max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .props-item-conf {
+      color: #484f58; font-size: 10px; flex-shrink: 0; min-width: 30px; text-align: right;
+    }
+
+    /* Expandable item chevron */
+    .props-item-chevron {
+      flex-shrink: 0; width: 14px; height: 14px; display: inline-flex;
+      align-items: center; justify-content: center;
+      color: #484f58; cursor: pointer; transition: transform 0.2s;
+      margin-top: 1px;
+    }
+    .props-item-chevron.expanded { transform: rotate(90deg); }
+    .props-item-title-wrap {
+      flex: 1; min-width: 0; cursor: pointer; display: flex; align-items: flex-start; gap: 4px;
+    }
+
+    /* Expanded detail area */
+    .props-item-detail {
+      display: none; width: 100%; padding: 8px 8px 6px 22px;
+      background: rgba(22,27,34,0.6); border-radius: 4px; margin-top: 4px;
+      flex-basis: 100%;
+    }
+    .props-item-detail.open { display: block; }
+    .props-item-detail-row {
+      display: flex; align-items: flex-start; gap: 6px; margin-bottom: 5px; font-size: 11px;
+    }
+    .props-item-detail-label {
+      color: #7d8590; font-weight: 500; text-transform: uppercase; font-size: 9px;
+      letter-spacing: 0.4px; min-width: 72px; flex-shrink: 0; padding-top: 1px;
+    }
+    .props-item-detail-value {
+      color: #e6edf3; flex: 1; word-break: break-word; line-height: 1.4;
+    }
+
+    /* Inline edit controls inside expanded detail */
+    .props-item-edit-group { margin-bottom: 8px; }
+    .props-item-edit-group label {
+      display: block; font-size: 9px; font-weight: 500; color: #7d8590;
+      text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 3px;
+    }
+    .props-item-edit-input {
+      width: 100%; background: #0d1117; border: 1px solid #21262d;
+      color: #e6edf3; padding: 5px 8px; border-radius: 4px;
+      font-size: 11px; font-family: inherit; outline: none; transition: border-color 0.2s;
+    }
+    .props-item-edit-input:focus { border-color: #00d4aa; }
+    .props-item-edit-textarea {
+      width: 100%; background: #0d1117; border: 1px solid #21262d;
+      color: #e6edf3; padding: 5px 8px; border-radius: 4px;
+      font-size: 11px; font-family: inherit; outline: none; resize: vertical;
+      min-height: 48px; line-height: 1.4; transition: border-color 0.2s;
+    }
+    .props-item-edit-textarea:focus { border-color: #00d4aa; }
+    .props-item-edit-select {
+      background: #0d1117; border: 1px solid #21262d; color: #e6edf3;
+      padding: 4px 8px; border-radius: 4px; font-size: 11px; font-family: inherit;
+      outline: none; cursor: pointer; transition: border-color 0.2s;
+    }
+    .props-item-edit-select:focus { border-color: #00d4aa; }
+    .props-item-edit-row {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+    }
+    .props-item-include-toggle {
+      display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+      font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 4px;
+      border: 1px solid #30363d; background: transparent; color: #7d8590;
+      transition: all 0.15s; font-family: inherit;
+    }
+    .props-item-include-toggle.included {
+      background: rgba(0,212,170,0.1); border-color: rgba(0,212,170,0.4); color: #00d4aa;
+    }
+    .props-item-include-toggle.excluded {
+      background: rgba(248,81,73,0.08); border-color: rgba(248,81,73,0.3); color: #f85149;
+    }
+
+    /* ========================================
+       DOCX PREVIEW OVERLAY
+    ======================================== */
+    .rb-preview-overlay {
+      position: fixed; inset: 0; z-index: 500;
+      display: none; flex-direction: column;
+      background: rgba(10,14,23,0.95); backdrop-filter: blur(12px);
+    }
+    .rb-preview-overlay.visible { display: flex; }
+    .rb-preview-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 20px; background: #0d1117; border-bottom: 1px solid #21262d;
+      flex-shrink: 0; z-index: 1;
+    }
+    .rb-preview-toolbar-left { display: flex; align-items: center; gap: 10px; }
+    .rb-preview-toolbar-right { display: flex; align-items: center; gap: 8px; }
+    .rb-preview-toolbar-title {
+      font-size: 14px; font-weight: 600; color: #e6edf3;
+    }
+    .rb-preview-body {
+      flex: 1; overflow-y: auto; padding: 32px 20px;
+      display: flex; justify-content: center;
+    }
+    .rb-preview-document {
+      width: 100%; max-width: 800px; background: #fff !important; color: #1a1a1a !important;
+      border-radius: 4px; box-shadow: 0 4px 40px rgba(0,0,0,0.5);
+      padding: 56px 64px; font-family: 'Inter', Georgia, serif;
+      font-size: 13px; line-height: 1.7; min-height: 600px;
+      color-scheme: light;
+    }
+    .rb-preview-document, .rb-preview-document div, .rb-preview-document p,
+    .rb-preview-document span, .rb-preview-document td, .rb-preview-document th,
+    .rb-preview-document h1, .rb-preview-document h2, .rb-preview-document h3,
+    .rb-preview-document label, .rb-preview-document li, .rb-preview-document ul,
+    .rb-preview-document ol, .rb-preview-document strong, .rb-preview-document em {
+      color: #1a1a1a !important;
+    }
+    .rb-preview-document, .rb-preview-document .preview-section-wrap,
+    .rb-preview-document .preview-section, .rb-preview-document .preview-cover {
+      background-color: #fff !important;
+    }
+    /* Preview cover page */
+    .preview-cover {
+      text-align: center; padding: 60px 20px 40px; border-bottom: 2px solid #e0e0e0;
+      margin-bottom: 32px; background: #fff !important;
+    }
+    .preview-cover-logo { max-height: 60px; margin-bottom: 20px; }
+    .preview-cover h1 {
+      font-size: 26px; font-weight: 700; color: #111 !important; margin-bottom: 8px; line-height: 1.2;
+    }
+    .preview-cover h2 {
+      font-size: 16px; font-weight: 400; color: #555 !important; margin-bottom: 20px;
+    }
+    .preview-cover-meta {
+      font-size: 12px; color: #888 !important; display: flex; justify-content: center; gap: 20px;
+    }
+    .preview-cover-meta span { color: #888 !important; }
+    /* Preview section headings */
+    .preview-section {
+      margin-bottom: 28px; page-break-inside: avoid; position: relative;
+      background: #fff !important;
+    }
+    .preview-section h2 {
+      font-size: 18px; font-weight: 700; color: #111 !important; margin-bottom: 12px;
+      padding-bottom: 6px; border-bottom: 1px solid #ddd;
+    }
+    .preview-section h3 {
+      font-size: 14px; font-weight: 600; color: #333 !important; margin-bottom: 8px;
+    }
+    .preview-section p {
+      margin-bottom: 8px; white-space: pre-wrap; color: #333 !important;
+    }
+    /* Preview tables — explicit light mode to prevent dark theme bleed */
+    .preview-table {
+      width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 12px;
+      background: #fff !important;
+    }
+    .preview-table th {
+      background: #f5f5f5 !important; border: 1px solid #ddd; padding: 8px 10px;
+      text-align: left; font-weight: 600; color: #333 !important; font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .preview-table td {
+      border: 1px solid #ddd; padding: 6px 10px; vertical-align: top;
+      word-break: break-word; background: #fff !important; color: #1a1a1a !important;
+    }
+    .preview-table tr:nth-child(even) td { background: #fafafa !important; }
+    /* Preview severity badges (light mode) */
+    .preview-sev {
+      display: inline-block; font-size: 10px; font-weight: 600; padding: 2px 8px;
+      border-radius: 3px; text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .preview-sev-critical { background: #fde8e8 !important; color: #c0392b !important; }
+    .preview-sev-high { background: #fef3e2 !important; color: #d35400 !important; }
+    .preview-sev-medium { background: #fef9e7 !important; color: #b7950b !important; }
+    .preview-sev-low { background: #e8f5e9 !important; color: #27ae60 !important; }
+    .preview-sev-info { background: #e8f0fe !important; color: #2980b9 !important; }
+    /* Preview disclaimer */
+    .preview-disclaimer {
+      margin-top: 32px; padding-top: 16px; border-top: 1px solid #ddd;
+      font-size: 11px; color: #888 !important; font-style: italic;
+    }
+
+    .preview-section-wrap {
+      position: relative; border-left: 3px solid transparent;
+      margin: 0; padding: 0; transition: border-color 0.2s;
+      background-color: #fff !important;
+    }
+    .preview-section-wrap:hover { border-left-color: #2196f3; }
+    .preview-section-wrap:hover .preview-section-actions { opacity: 1; pointer-events: auto; }
+    .preview-section-actions {
+      position: absolute; top: 4px; right: -2px; display: flex; gap: 4px;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 2;
+    }
+    .preview-section-actions button {
+      padding: 3px 10px; font-size: 11px; font-weight: 600; border-radius: 4px;
+      border: 1px solid #ddd; cursor: pointer; background: #fff !important; color: #555 !important;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .preview-section-actions button:hover { background: #f5f5f5 !important; }
+    .preview-section-actions .psa-delete { color: #e53e3e !important; border-color: #fed7d7; }
+    .preview-section-actions .psa-delete:hover { background: #fff5f5 !important; }
+    .preview-section-actions .psa-move { color: #666 !important; }
+    .preview-table tr { position: relative; }
+    .preview-table tbody tr:hover .preview-row-delete { opacity: 1; }
+    .preview-row-delete {
+      display: inline-block; margin-left: 6px; opacity: 0; transition: opacity 0.15s;
+      background: #fff !important; border: 1px solid #fed7d7;
+      color: #e53e3e !important; font-size: 10px; border-radius: 3px; cursor: pointer;
+      padding: 1px 5px; line-height: 1; vertical-align: middle;
+    }
+    .preview-table tbody tr:hover .preview-row-delete { opacity: 1; }
+    .preview-editable {
+      cursor: text; outline: none; border-radius: 2px; transition: background 0.15s;
+      min-height: 1em;
+    }
+    .preview-editable:hover { background: #e3f2fd !important; }
+    .preview-editable:focus { background: #bbdefb !important; box-shadow: 0 0 0 2px #2196f3; }
+    .preview-add-section-bar {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 4px; margin: 0; border: none; border-radius: 0;
+      cursor: pointer; color: transparent; font-size: 11px; transition: all 0.25s;
+      background-color: #fff !important; position: relative;
+    }
+    .preview-add-section-bar::after {
+      content: ''; position: absolute; left: 20%; right: 20%; top: 50%;
+      border-top: 1px dashed transparent; transition: border-color 0.2s;
+    }
+    .preview-add-section-bar:hover {
+      color: #2196f3 !important; padding: 8px; background-color: #f0f7ff !important;
+    }
+    .preview-add-section-bar:hover::after { border-top-color: #90caf9; }
+    .preview-add-menu {
+      position: absolute; left: 50%; transform: translateX(-50%); top: 100%;
+      background: #fff !important; border: 1px solid #ddd; border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15); padding: 6px 0; z-index: 10;
+      min-width: 220px; max-height: 320px; overflow-y: auto;
+    }
+    .preview-add-menu-item {
+      padding: 7px 14px; font-size: 12px; cursor: pointer; color: #333 !important;
+      background: #fff !important;
+    }
+    .preview-add-menu-item:hover { background: #e3f2fd !important; }
+    /* Print-friendly styles */
+    @media print {
+      .rb-preview-toolbar { display: none; }
+      .rb-preview-body { padding: 0; }
+      .rb-preview-overlay { background: #fff; }
+      .rb-preview-document { box-shadow: none; border-radius: 0; max-width: 100%; }
+      .preview-section-actions, .preview-row-delete, .preview-add-section-bar { display: none !important; }
+    }
+
+    /* Dropzone */
+    .props-dropzone {
+      border: 2px dashed #21262d; border-radius: 8px; padding: 16px;
+      text-align: center; cursor: pointer; transition: all 0.2s;
+      background: #0d1117; position: relative; overflow: hidden;
+    }
+    .props-dropzone:hover { border-color: #30363d; background: #161b22; }
+    .props-dropzone.dropzone-active { border-color: #00d4aa; background: rgba(0,212,170,0.05); }
+    .dropzone-text { font-size: 11px; color: #484f58; }
+    .props-file-input {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer;
+    }
+    .props-logo-preview, .props-image-preview {
+      max-width: 100%; max-height: 100px; border-radius: 4px;
+    }
+
+    /* Confidence slider */
+    .props-slider {
+      width: 100%; height: 4px; appearance: none; background: #21262d;
+      border-radius: 2px; outline: none; cursor: pointer;
+    }
+    .props-slider::-webkit-slider-thumb {
+      appearance: none; width: 14px; height: 14px; background: #00d4aa;
+      border-radius: 50%; cursor: pointer;
+    }
+
+    /* Date range */
+    .props-date-range {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .props-input-half { flex: 1; }
+    .props-range-sep { color: #484f58; font-size: 11px; }
+
+    /* Text formatting toolbar */
+    .props-toolbar {
+      display: flex; gap: 2px; margin-bottom: 4px;
+    }
+    .props-toolbar-btn {
+      width: 28px; height: 26px; display: flex; align-items: center; justify-content: center;
+      background: #161b22; border: 1px solid #21262d; border-radius: 4px;
+      color: #7d8590; cursor: pointer; font-size: 12px;
+      font-family: inherit; transition: all 0.15s;
+    }
+    .props-toolbar-btn:hover { background: #1c2129; color: #e6edf3; border-color: #30363d; }
+
+    /* Width pills for images */
+    .props-pill[data-width] { text-transform: capitalize; }
+
+    /* ========================================
+       LOADING / ERROR / EXPORT OVERLAY
+    ======================================== */
+    .rb-loader {
+      position: fixed; inset: 0; z-index: 200;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
+      background: #0a0e17;
+    }
+    .rb-loader-spinner {
+      width: 40px; height: 40px; border: 3px solid #21262d;
+      border-top-color: #00d4aa; border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .rb-loader-text { font-size: 13px; color: #7d8590; }
+
+    .rb-error {
+      position: fixed; inset: 0; z-index: 200;
+      display: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
+      background: #0a0e17; padding: 40px; text-align: center;
+    }
+    .rb-error-icon { font-size: 48px; }
+    .rb-error h2 { font-size: 18px; color: #e6edf3; }
+    .rb-error p { font-size: 13px; color: #7d8590; max-width: 400px; }
+
+    .rb-export-overlay {
+      position: fixed; inset: 0; z-index: 300;
+      display: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
+      background: rgba(10,14,23,0.9); backdrop-filter: blur(8px);
+    }
+    .rb-export-overlay.visible { display: flex; }
+    .rb-export-progress {
+      width: 200px; height: 4px; background: #21262d; border-radius: 2px; overflow: hidden;
+    }
+    .rb-export-progress-bar {
+      width: 0%; height: 100%; background: #00d4aa; border-radius: 2px;
+      transition: width 0.3s; animation: indeterminate 1.5s infinite;
+    }
+    @keyframes indeterminate {
+      0% { width: 0; margin-left: 0; }
+      50% { width: 60%; margin-left: 20%; }
+      100% { width: 0; margin-left: 100%; }
+    }
+    .rb-export-status { font-size: 13px; color: #e6edf3; }
+
+    /* Toast notifications */
+    .rb-toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px);
+      padding: 10px 20px; border-radius: 8px; font-size: 12px; font-weight: 500;
+      z-index: 400; opacity: 0; transition: all 0.3s; pointer-events: none;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    .rb-toast-visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .rb-toast-success { background: #0d1117; border: 1px solid #3fb950; color: #3fb950; }
+    .rb-toast-error { background: #0d1117; border: 1px solid #f85149; color: #f85149; }
+    .rb-toast-info { background: #0d1117; border: 1px solid #388bfd; color: #388bfd; }
+
+    /* ========================================
+       HIDDEN UTILITY
+    ======================================== */
+    .hidden { display: none !important; }
+  </style>
+</head>
+
+<body>
+
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <!-- LOADING -->
+  <div class="rb-loader" id="builderLoader">
+    <div class="rb-loader-spinner"></div>
+    <div class="rb-loader-text">Loading Report Builder...</div>
+  </div>
+
+  <!-- ERROR -->
+  <div class="rb-error" id="errorState"></div>
+
+  <!-- EXPORT OVERLAY -->
+  <div class="rb-export-overlay" id="exportOverlay">
+    <div class="rb-loader-spinner"></div>
+    <div class="rb-export-progress"><div class="rb-export-progress-bar" id="exportProgress"></div></div>
+    <div class="rb-export-status" id="exportStatus">Generating report...</div>
+  </div>
+
+  <!-- DOCX PREVIEW OVERLAY -->
+  <div class="rb-preview-overlay" id="previewOverlay">
+    <div class="rb-preview-toolbar">
+      <div class="rb-preview-toolbar-left">
+        <span class="rb-preview-toolbar-title">Report Preview</span>
+      </div>
+      <div class="rb-preview-toolbar-right">
+        <span style="font-size:11px;color:#7d8590;margin-right:8px;">Click text to edit &bull; Hover sections for controls</span>
+        <button class="rb-btn" id="previewPrintBtn" style="background:rgba(255,255,255,0.08);color:#e6edf3;border:1px solid #30363d;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 6 2 18 2 18 9"/>
+            <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
+            <rect x="6" y="14" width="12" height="8"/>
+          </svg>
+          <span>Print</span>
+        </button>
+        <button class="rb-btn rb-btn-primary" id="previewExportBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="12" y1="18" x2="12" y2="12"/>
+            <polyline points="9 15 12 18 15 15"/>
+          </svg>
+          <span>Export DOCX</span>
+        </button>
+        <button class="rb-btn rb-btn-ghost" id="previewCloseBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+          <span>Close</span>
+        </button>
+      </div>
+    </div>
+    <div class="rb-preview-body">
+      <div class="rb-preview-document" id="previewDocument"></div>
+    </div>
+  </div>
+
+  <!-- TOP BAR -->
+  <header class="rb-topbar" id="topbar">
+    <div class="rb-topbar-left">
+      <a href="/" class="rb-logo" title="Back to CyberInt">
+        <div class="rb-logo-icon">
+          <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+            <defs>
+              <linearGradient id="logoGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#00d4ff"/>
+                <stop offset="100%" stop-color="#7c3aed"/>
+              </linearGradient>
+            </defs>
+            <path d="M16 2L4 8v8c0 7.2 5.2 13.9 12 15.5C23.8 29.9 28 23.2 28 16V8L16 2z" fill="url(#logoGrad)" opacity="0.9"/>
+            <path d="M12 16l3 3 6-6" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="rb-logo-text">
+          <span class="rb-logo-title">CYBER<span class="accent">INT</span></span>
+          <span class="rb-logo-sub">Report Builder</span>
+        </div>
+      </a>
+      <div class="rb-session-info" id="sessionInfo"></div>
+    </div>
+
+    <div class="rb-topbar-center">
+      <div class="rb-template-selector">
+        <label class="rb-template-label" for="templateSelect">Template</label>
+        <div class="rb-select-wrap">
+          <select id="templateSelect" class="rb-select">
+            <option value="">-- Select Template --</option>
+          </select>
+          <svg class="rb-select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </div>
+      </div>
+      <button class="rb-btn rb-btn-ghost" id="saveTemplateBtn" title="Save current layout as a template">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+          <polyline points="17 21 17 13 7 13 7 21"/>
+          <polyline points="7 3 7 8 15 8"/>
+        </svg>
+        <span>Save Template</span>
+      </button>
+    </div>
+
+    <div class="rb-topbar-right">
+      <button class="rb-btn rb-btn-ghost" id="previewBtn" title="Preview report">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span>Preview</span>
+      </button>
+      <button class="rb-btn rb-btn-primary" id="exportDocxBtn" title="Export report as DOCX">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="12" y1="18" x2="12" y2="12"/>
+          <polyline points="9 15 12 18 15 15"/>
+        </svg>
+        <span>Export DOCX</span>
+      </button>
+      <a class="rb-btn rb-btn-ghost" id="backToResultsBtn" href="/" title="Return to scan results">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="19" y1="12" x2="5" y2="12"/>
+          <polyline points="12 19 5 12 12 5"/>
+        </svg>
+        <span>Back to Results</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="rb-workspace" id="workspace">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="rb-sidebar" id="sidebarPalette">
+      <div class="rb-sidebar-header">
+        <h2 class="rb-sidebar-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+          </svg>
+          Sections
+        </h2>
+        <div class="rb-sidebar-search">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="text" id="sectionSearch" class="rb-sidebar-search-input" placeholder="Filter sections...">
+        </div>
+      </div>
+      <div class="rb-sidebar-sections" id="sectionPalette"></div>
+    </aside>
+
+    <!-- CENTER CANVAS -->
+    <div class="rb-canvas-wrap" id="canvasWrap">
+      <div class="rb-canvas" id="reportCanvas"></div>
+    </div>
+
+    <!-- RIGHT PROPERTIES PANEL -->
+    <div class="rb-properties" id="propertiesPanel">
+      <div class="rb-properties-header">
+        <div class="rb-properties-header-left">
+          <span class="props-header-icon" id="propsHeaderIcon"></span>
+          <span class="props-header-title" id="propsHeaderTitle">Properties</span>
+        </div>
+        <button class="props-close-btn" id="propsCloseBtn" title="Close properties">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="rb-properties-body" id="propertiesContent"></div>
+    </div>
+
+  </div>
+
+  <!-- ========================================
+       INLINE JAVASCRIPT
+  ======================================== -->
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // SECTION TYPE REGISTRY
+    // =========================================================================
+    const SECTION_TYPES = [
+      { id: 'cover', name: 'Cover Page', icon: 'cover', category: 'content', description: 'Report title, logo, date, analyst', iconColor: '' },
+      { id: 'executive_summary', name: 'Executive Summary', icon: 'summary', category: 'content', description: 'High-level overview and key findings', iconColor: '' },
+      { id: 'methodology', name: 'Methodology', icon: 'method', category: 'content', description: 'Assessment methodology and scope', iconColor: '' },
+      { id: 'recommendations', name: 'Recommendations', icon: 'recs', category: 'content', description: 'Remediation suggestions', iconColor: '--green' },
+      { id: 'closing', name: 'Closing', icon: 'closing', category: 'content', description: 'Disclaimer and footer', iconColor: '' },
+      { id: 'critical_findings', name: 'Critical Findings', icon: 'critical', category: 'data', description: 'Top findings by severity', iconColor: '--red' },
+      { id: 'attack_surface', name: 'Attack Surface', icon: 'surface', category: 'data', description: 'Subdomains, ports, technologies', iconColor: '--cyan' },
+      { id: 'vulnerabilities', name: 'Vulnerabilities', icon: 'vulns', category: 'data', description: 'CVEs, misconfigurations, scan results', iconColor: '--amber' },
+      { id: 'threat_intel', name: 'Threat Intelligence', icon: 'intel', category: 'data', description: 'Breaches, dark web, threat feeds', iconColor: '--purple' },
+      { id: 'digital_identity', name: 'Digital Identity', icon: 'identity', category: 'data', description: 'Social profiles, emails, usernames', iconColor: '--green' },
+      { id: 'enumeration', name: 'Enumeration Results', icon: 'enum', category: 'data', description: 'Brute force, directory findings', iconColor: '' },
+      { id: 'ioc_table', name: 'IOC Table', icon: 'ioc', category: 'data', description: 'Indicators of compromise', iconColor: '--red' },
+      { id: 'mitre_mapping', name: 'MITRE ATT&CK', icon: 'mitre', category: 'data', description: 'Tactics and techniques mapping', iconColor: '--amber' },
+      { id: 'timeline', name: 'Timeline', icon: 'timeline', category: 'data', description: 'Chronological event view', iconColor: '--blue' },
+      { id: 'custom_text', name: 'Custom Text', icon: 'text', category: 'custom', description: 'Add your own text content', multi: true, iconColor: '' },
+      { id: 'custom_image', name: 'Custom Image', icon: 'image', category: 'custom', description: 'Upload an image', multi: true, iconColor: '' },
+    ];
+
+    const SECTION_MAP = {};
+    SECTION_TYPES.forEach(s => { SECTION_MAP[s.id] = s; });
+
+    // =========================================================================
+    // SVG ICON LIBRARY
+    // =========================================================================
+    function getSvgIcon(iconKey, size) {
+      size = size || 18;
+      const sw = '1.5';
+      const icons = {
+        cover: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="10" y1="16" x2="14" y2="16"/>',
+        summary: '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+        method: '<path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/>',
+        recs: '<path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+        closing: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="8" y1="16" x2="16" y2="16"/><circle cx="12" cy="10" r="3"/>',
+        critical: '<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+        surface: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/>',
+        vulns: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+        intel: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
+        identity: '<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        enum: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="14" y1="4" x2="10" y2="20"/>',
+        ioc: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/>',
+        mitre: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+        timeline: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+        text: '<path d="M17 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V7l-4-4z"/><line x1="9" y1="7" x2="9" y2="7"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/>',
+        image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+      };
+      const path = icons[iconKey] || icons.cover;
+      return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+    }
+
+    // =========================================================================
+    // DEFAULT TEMPLATES
+    // =========================================================================
+    const DEFAULT_TEMPLATES = [
+      {
+        name: 'Full Report', builtIn: true,
+        sections: ['cover', 'executive_summary', 'methodology', 'critical_findings', 'attack_surface',
+          'vulnerabilities', 'threat_intel', 'digital_identity', 'enumeration', 'ioc_table',
+          'mitre_mapping', 'timeline', 'recommendations', 'closing'],
+      },
+      {
+        name: 'Executive Brief', builtIn: true,
+        sections: ['cover', 'executive_summary', 'critical_findings', 'recommendations', 'closing'],
+      },
+      {
+        name: 'Vulnerability Assessment', builtIn: true,
+        sections: ['cover', 'methodology', 'vulnerabilities', 'attack_surface', 'ioc_table', 'recommendations', 'closing'],
+      },
+      {
+        name: 'Threat Intel', builtIn: true,
+        sections: ['cover', 'executive_summary', 'threat_intel', 'digital_identity', 'timeline', 'closing'],
+      },
+    ];
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    const state = {
+      sessionId: null,
+      sessionData: null,
+      canvasSections: [],
+      selectedSection: null,
+      templates: [],
+      currentTemplate: null,
+      uploadedImages: {},
+      isDragging: false,
+      editedResults: {},
+      expandedItems: {},
+    };
+
+    let instanceCounter = 0;
+    let autoSaveTimer = null;
+
+    // =========================================================================
+    // DOM REFERENCES
+    // =========================================================================
+    const dom = {};
+
+    function cacheDom() {
+      dom.palette = document.getElementById('sectionPalette');
+      dom.canvas = document.getElementById('reportCanvas');
+      dom.canvasWrap = document.getElementById('canvasWrap');
+      dom.properties = document.getElementById('propertiesPanel');
+      dom.propertiesContent = document.getElementById('propertiesContent');
+      dom.propsHeaderIcon = document.getElementById('propsHeaderIcon');
+      dom.propsHeaderTitle = document.getElementById('propsHeaderTitle');
+      dom.propsCloseBtn = document.getElementById('propsCloseBtn');
+      dom.templateSelect = document.getElementById('templateSelect');
+      dom.saveTemplateBtn = document.getElementById('saveTemplateBtn');
+      dom.exportDocxBtn = document.getElementById('exportDocxBtn');
+      dom.backToResultsBtn = document.getElementById('backToResultsBtn');
+      dom.exportOverlay = document.getElementById('exportOverlay');
+      dom.exportProgress = document.getElementById('exportProgress');
+      dom.exportStatus = document.getElementById('exportStatus');
+      dom.errorState = document.getElementById('errorState');
+      dom.sectionSearch = document.getElementById('sectionSearch');
+      dom.sessionInfo = document.getElementById('sessionInfo');
+      dom.previewBtn = document.getElementById('previewBtn');
+      dom.previewOverlay = document.getElementById('previewOverlay');
+      dom.previewDocument = document.getElementById('previewDocument');
+      dom.previewCloseBtn = document.getElementById('previewCloseBtn');
+      dom.previewExportBtn = document.getElementById('previewExportBtn');
+    }
+
+    // =========================================================================
+    // DEMO DATA (for testing without a real session)
+    // =========================================================================
+    function getDemoSessionData() {
+      return {
+        query: 'example.com', queryType: 'domain', type: 'domain',
+        threatScore: { score: 72, riskLevel: 'HIGH', recommendations: [
+          'Patch critical CVE-2024-1234 on admin.example.com immediately',
+          'Rotate all leaked credentials found in breach databases',
+          'Implement WAF on exposed subdomains',
+          'Enable MFA on all admin panels',
+        ]},
+        results: [
+          { type: 'subdomain_enum', source: 'Subfinder', confidence: 0.95, data: { domain: 'admin.example.com', ip: '1.2.3.4' }},
+          { type: 'subdomain_enum', source: 'CertTransparency', confidence: 0.9, data: { domain: 'dev.example.com', ip: '1.2.3.5' }},
+          { type: 'subdomain_enum', source: 'Subfinder', confidence: 0.85, data: { domain: 'staging.example.com', ip: '1.2.3.6' }},
+          { type: 'dns_record', source: 'DNS', confidence: 1.0, data: { domain: 'example.com', type: 'A', value: '1.2.3.4' }},
+          { type: 'dns_record', source: 'DNS', confidence: 1.0, data: { domain: 'example.com', type: 'MX', value: 'mail.example.com' }},
+          { type: 'port_scan', source: 'Nmap', confidence: 0.95, data: { ip: '1.2.3.4', port: 443, service: 'https', severity: 'INFO' }},
+          { type: 'port_scan', source: 'Nmap', confidence: 0.95, data: { ip: '1.2.3.4', port: 22, service: 'ssh', severity: 'MEDIUM' }},
+          { type: 'tech_detection', source: 'TechDetect', confidence: 0.9, data: { technology: 'nginx/1.18', domain: 'example.com' }},
+          { type: 'ssl_certificate', source: 'SSLAnalyzer', confidence: 1.0, data: { domain: 'example.com', grade: 'B', expiry: '2025-06-15' }},
+          { type: 'waf_detection', source: 'WAFDetect', confidence: 0.8, data: { domain: 'example.com', waf: 'Cloudflare' }},
+          { type: 'nuclei_finding', source: 'Nuclei', confidence: 0.92, data: { title: 'CVE-2024-1234 RCE in Apache', severity: 'CRITICAL', url: 'https://admin.example.com', cve: 'CVE-2024-1234', description: 'Remote code execution via crafted request' }},
+          { type: 'nuclei_finding', source: 'Nuclei', confidence: 0.85, data: { title: 'XSS in search parameter', severity: 'HIGH', url: 'https://example.com/search', description: 'Reflected XSS vulnerability' }},
+          { type: 'nuclei_finding', source: 'Nuclei', confidence: 0.7, data: { title: 'Information disclosure', severity: 'MEDIUM', url: 'https://example.com/.env', description: 'Environment file publicly accessible' }},
+          { type: 'missing_security_header', source: 'SecurityHeaders', confidence: 0.95, data: { title: 'Missing X-Frame-Options', severity: 'LOW', domain: 'example.com' }},
+          { type: 'confirmed_breach', source: 'HIBP', confidence: 0.98, data: { breachName: 'Collection #1', description: '773M email/password combos', date: '2019-01-17', recordCount: 772904991 }},
+          { type: 'dehashed_result', source: 'DeHashed', confidence: 0.85, data: { email: 'admin@example.com', breachName: 'LinkedIn 2021', password: '***redacted***' }},
+          { type: 'dark_web_mention', source: 'DarkWeb', confidence: 0.6, data: { title: 'example.com credentials for sale', description: 'Found on darknet marketplace', url: 'http://redacted.onion' }},
+          { type: 'social_profile', source: 'WhatsMyName', confidence: 0.9, data: { platform: 'GitHub', username: 'exampledev', url: 'https://github.com/exampledev' }},
+          { type: 'social_profile', source: 'WhatsMyName', confidence: 0.75, data: { platform: 'Twitter', username: 'example_corp', url: 'https://twitter.com/example_corp' }},
+          { type: 'discovered_email', source: 'EmailHarvest', confidence: 0.85, data: { email: 'admin@example.com', source: 'Website contact page' }},
+          { type: 'discovered_email', source: 'EmailHarvest', confidence: 0.8, data: { email: 'support@example.com', source: 'WHOIS record' }},
+          { type: 'ai_correlation_insight', source: 'AI', confidence: 1.0, data: { summary: 'The target domain shows significant exposure with 3 subdomains, critical vulnerabilities, and leaked credentials. The combination of an RCE vulnerability on the admin panel and leaked admin credentials creates a high-risk attack path.' }},
+        ],
+        mitre: { tactics: {
+          'Reconnaissance': [{ technique: 'Active Scanning', id: 'T1595' }, { technique: 'Search Open Websites', id: 'T1593' }],
+          'Initial Access': [{ technique: 'Exploit Public-Facing App', id: 'T1190' }],
+          'Credential Access': [{ technique: 'Credentials from Password Stores', id: 'T1555' }],
+        }},
+        timeline: { events: [
+          { type: 'breach', date: '2019-01-17', description: 'Collection #1 breach detected' },
+          { type: 'breach', date: '2021-06-22', description: 'LinkedIn breach credentials found' },
+          { type: 'scan', date: '2024-03-15', description: 'CVE-2024-1234 first reported' },
+        ]},
+        iocs: {
+          ips: ['1.2.3.4', '1.2.3.5', '1.2.3.6'],
+          domains: ['admin.example.com', 'dev.example.com', 'staging.example.com'],
+          urls: ['https://admin.example.com/.env', 'https://example.com/search?q=test'],
+          emails: ['admin@example.com', 'support@example.com'],
+          hashes: [],
+        },
+      };
+    }
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    async function init() {
+      cacheDom();
+
+      const params = new URLSearchParams(window.location.search);
+      state.sessionId = params.get('session');
+
+      // Demo mode for testing without a real session
+      if (!state.sessionId && params.get('demo') === 'true') {
+        state.sessionId = 'demo';
+        state.sessionData = getDemoSessionData();
+        renderPalette();
+        renderCanvas();
+        populateTemplateSelect();
+        bindEvents();
+        updateSessionInfo();
+        showLoading(false);
+        return;
+      }
+
+      if (!state.sessionId) {
+        showError('No session ID provided. Please launch the report builder from a completed scan.');
+        return;
+      }
+
+      try {
+        showLoading(true);
+        const [sessionRes, templatesRes] = await Promise.all([
+          fetch('/api/report-builder/session/' + encodeURIComponent(state.sessionId)),
+          fetch('/api/report-builder/templates').catch(function() { return { ok: false }; }),
+        ]);
+
+        if (!sessionRes.ok) {
+          var fallbackRes = await fetch('/api/session/' + encodeURIComponent(state.sessionId));
+          if (!fallbackRes.ok) {
+            var historyRes = await fetch('/api/history/' + encodeURIComponent(state.sessionId));
+            if (!historyRes.ok) {
+              showError('Session not found. It may have expired or the scan is still in progress.');
+              return;
+            }
+            state.sessionData = await historyRes.json();
+          } else {
+            state.sessionData = await fallbackRes.json();
+          }
+        } else {
+          state.sessionData = await sessionRes.json();
+        }
+
+        if (templatesRes.ok) {
+          try {
+            state.templates = await templatesRes.json();
+            if (!Array.isArray(state.templates)) state.templates = [];
+          } catch (e) { state.templates = []; }
+        }
+
+        renderPalette();
+        populateTemplateSelect();
+        bindEvents();
+        restoreAutoSave();
+        startAutoSave();
+        updateSessionInfo();
+        showLoading(false);
+      } catch (err) {
+        console.error('Report builder init failed:', err);
+        showError('Failed to initialize report builder: ' + err.message);
+      }
+    }
+
+    function showLoading(show) {
+      var loader = document.getElementById('builderLoader');
+      if (loader) loader.style.display = show ? 'flex' : 'none';
+      var ws = document.getElementById('workspace');
+      if (ws) ws.style.display = show ? 'none' : '';
+      var topbar = document.getElementById('topbar');
+      if (topbar) topbar.style.display = show ? 'none' : '';
+    }
+
+    function showError(message) {
+      showLoading(false);
+      if (dom.errorState) {
+        dom.errorState.style.display = 'flex';
+        dom.errorState.innerHTML =
+          '<div class="rb-error-icon">&#9888;</div>' +
+          '<h2>Report Builder Error</h2>' +
+          '<p>' + escapeHtml(message) + '</p>' +
+          '<button class="rb-btn rb-btn-primary" onclick="window.history.back()">Go Back</button>';
+      }
+      var ws = document.getElementById('workspace');
+      if (ws) ws.style.display = 'none';
+    }
+
+    function updateSessionInfo() {
+      if (!dom.sessionInfo || !state.sessionData) return;
+      var s = state.sessionData;
+      var query = s.query || 'Unknown';
+      var type = s.queryType || s.type || 'unknown';
+      var count = (s.results || []).length;
+      var score = s.threatScore ? s.threatScore.score : 0;
+      var level = s.threatScore ? (s.threatScore.riskLevel || 'LOW') : 'LOW';
+      dom.sessionInfo.innerHTML =
+        '<span class="session-query">' + escapeHtml(query) + '</span>' +
+        '<span class="session-type">' + escapeHtml(type) + '</span>' +
+        '<span class="session-results">' + count + ' results</span>' +
+        '<span class="session-score score-' + level.toLowerCase() + '">' + score + '/100 ' + level + '</span>';
+
+      if (dom.backToResultsBtn) {
+        dom.backToResultsBtn.href = state.sessionId ? ('/?session=' + encodeURIComponent(state.sessionId)) : '/';
+      }
+    }
+
+    // =========================================================================
+    // PALETTE RENDERING
+    // =========================================================================
+    function renderPalette() {
+      if (!dom.palette) return;
+
+      var categories = {
+        content: { label: 'Content', items: [] },
+        data: { label: 'Data', items: [] },
+        custom: { label: 'Custom', items: [] },
+      };
+
+      SECTION_TYPES.forEach(function(sec) {
+        if (categories[sec.category]) {
+          categories[sec.category].items.push(sec);
+        }
+      });
+
+      var html = '';
+      var catKeys = ['content', 'data', 'custom'];
+      catKeys.forEach(function(catKey) {
+        var cat = categories[catKey];
+        html += '<div class="rb-palette-group" data-category="' + catKey + '">';
+        html += '<div class="rb-palette-group-label">' + escapeHtml(cat.label) + '</div>';
+        cat.items.forEach(function(sec) {
+          var added = !sec.multi && state.canvasSections.some(function(cs) { return cs.typeId === sec.id; });
+          var itemCount = getDataSectionCount(sec.id);
+          var countBadge = itemCount !== null ? ' <span class="rb-palette-count">(' + itemCount + ')</span>' : '';
+          var colorClass = sec.iconColor ? ' rb-palette-icon' + sec.iconColor : '';
+
+          html += '<div class="rb-palette-item' + (added ? ' rb-palette-item-dimmed' : '') + '"' +
+                  ' data-type-id="' + sec.id + '"' +
+                  ' title="' + escapeAttr(sec.description) + '">';
+          html += '<div class="rb-palette-icon' + colorClass + '">' + getSvgIcon(sec.icon) + '</div>';
+          html += '<div class="rb-palette-info">';
+          html += '<div class="rb-palette-name">' + escapeHtml(sec.name) + countBadge + '</div>';
+          html += '<div class="rb-palette-desc">' + escapeHtml(sec.description) + '</div>';
+          html += '</div>';
+
+          if (added) {
+            html += '<span class="rb-palette-check">&#10003;</span>';
+          } else {
+            html += '<button class="rb-palette-add" title="Add to report" data-section-type="' + sec.id + '">';
+            html += '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">';
+            html += '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>';
+            html += '</svg></button>';
+          }
+
+          html += '</div>';
+        });
+        html += '</div>';
+      });
+
+      dom.palette.innerHTML = html;
+    }
+
+    function getDataSectionCount(typeId) {
+      if (!state.sessionData) return null;
+      switch (typeId) {
+        case 'critical_findings': return getFilteredVulnResultsDefault('critical').length || null;
+        case 'vulnerabilities': return getVulnResults().length || null;
+        case 'attack_surface': return getAttackSurfaceResults().length || null;
+        case 'threat_intel': return getBreachResults().length || null;
+        case 'digital_identity': return getDigitalIdentityResults().length || null;
+        case 'enumeration': return getEnumerationResults().length || null;
+        case 'ioc_table': return getIOCItems().length || null;
+        case 'mitre_mapping': return getMitreItems().length || null;
+        case 'timeline': return getTimelineItems().length || null;
+        default: return null;
+      }
+    }
+
+    // =========================================================================
+    // CANVAS MANAGEMENT
+    // =========================================================================
+    function generateInstanceId(typeId) {
+      instanceCounter++;
+      return typeId + '_' + Date.now() + '_' + instanceCounter;
+    }
+
+    function addSection(typeId) {
+      var secType = SECTION_MAP[typeId];
+      if (!secType) return;
+
+      if (!secType.multi && state.canvasSections.some(function(cs) { return cs.typeId === typeId; })) {
+        return;
+      }
+
+      var instanceId = generateInstanceId(typeId);
+      var section = {
+        id: typeId,
+        typeId: typeId,
+        instanceId: instanceId,
+        config: getDefaultConfig(typeId),
+        selectedItems: null,
+      };
+
+      state.canvasSections.push(section);
+      renderCanvas();
+      renderPalette();
+      selectSection(instanceId);
+    }
+
+    function removeSection(instanceId) {
+      var idx = state.canvasSections.findIndex(function(s) { return s.instanceId === instanceId; });
+      if (idx === -1) return;
+      state.canvasSections.splice(idx, 1);
+
+      if (state.selectedSection === instanceId) {
+        state.selectedSection = null;
+        closePropertiesPanel();
+      }
+
+      renderCanvas();
+      renderPalette();
+    }
+
+    function selectSection(instanceId) {
+      state.selectedSection = instanceId;
+      renderCanvas();
+      openPropertiesPanel(instanceId);
+    }
+
+    function deselectSection() {
+      state.selectedSection = null;
+      renderCanvas();
+      closePropertiesPanel();
+    }
+
+    function openPropertiesPanel(instanceId) {
+      var sec = state.canvasSections.find(function(s) { return s.instanceId === instanceId; });
+      if (!sec) { closePropertiesPanel(); return; }
+
+      var secType = SECTION_MAP[sec.typeId] || {};
+      dom.propsHeaderIcon.innerHTML = getSvgIcon(secType.icon || 'cover', 16);
+      dom.propsHeaderTitle.textContent = secType.name || sec.typeId;
+      dom.properties.classList.add('open');
+      renderProperties(sec);
+    }
+
+    function closePropertiesPanel() {
+      dom.properties.classList.remove('open');
+      if (dom.propertiesContent) dom.propertiesContent.innerHTML = '';
+    }
+
+    function getDefaultConfig(typeId) {
+      var s = state.sessionData;
+      var query = (s && s.query) ? s.query : 'Target';
+
+      switch (typeId) {
+        case 'cover':
+          return {
+            title: 'OSINT Intelligence Report',
+            subtitle: 'Assessment for ' + query,
+            analyst: '',
+            date: new Date().toISOString().split('T')[0],
+            companyName: '',
+            logo: null,
+          };
+        case 'executive_summary':
+          return {
+            autoGenerate: true,
+            content: extractAISummary() || '',
+          };
+        case 'methodology':
+          return {
+            content: 'This assessment was conducted using automated OSINT (Open Source Intelligence) collection and analysis techniques. The methodology follows industry-standard practices including:\n\n' +
+              '1. Passive Reconnaissance - Domain registration, DNS records, certificate transparency logs\n' +
+              '2. Active Enumeration - Subdomain discovery, port scanning, technology fingerprinting\n' +
+              '3. Breach Intelligence - Dark web monitoring, credential databases, paste sites\n' +
+              '4. Vulnerability Assessment - CVE mapping, misconfiguration detection, security header analysis\n' +
+              '5. Threat Correlation - Cross-referencing findings across sources, confidence scoring\n\n' +
+              'All testing was performed from external perspective without authenticated access. Findings are scored by confidence level and severity.',
+          };
+        case 'critical_findings':
+          return {
+            severityFilters: { CRITICAL: true, HIGH: true, MEDIUM: false, LOW: false, INFO: false },
+            confidenceThreshold: 50,
+            selectedIds: null,
+          };
+        case 'vulnerabilities':
+          return {
+            severityFilters: { CRITICAL: true, HIGH: true, MEDIUM: true, LOW: false, INFO: false },
+            confidenceThreshold: 30,
+            selectedIds: null,
+          };
+        case 'attack_surface':
+          return {
+            subsections: { subdomains: true, dns: true, ports: true, technologies: true, ssl: true, waf: true, cloud: true },
+            selectedIds: null,
+          };
+        case 'threat_intel':
+          return {
+            subsections: { breaches: true, credentials: true, darkweb: true, pastes: true, threatfeeds: true },
+            selectedIds: null,
+          };
+        case 'digital_identity':
+          return {
+            subsections: { social: true, emails: true, usernames: true, phones: true },
+            selectedIds: null,
+          };
+        case 'enumeration':
+          return {
+            subsections: { subdomain: true, directory: true, file: true, api: true, backup: true, vhost: true },
+            statusFilters: { 200: true, 301: true, 403: false, other: false },
+            selectedIds: null,
+          };
+        case 'custom_text':
+          return { title: 'Custom Section', content: '' };
+        case 'custom_image':
+          return { caption: '', width: 'full', imageData: null };
+        case 'ioc_table':
+          return {
+            typeFilters: { ips: true, domains: true, urls: true, hashes: true, emails: true },
+            selectedIds: null,
+          };
+        case 'mitre_mapping':
+          return { enabledTactics: null };
+        case 'timeline':
+          return { dateRange: { start: '', end: '' }, eventTypes: null };
+        case 'recommendations':
+          return {
+            content: extractRecommendations(),
+            priorities: { CRITICAL: true, HIGH: true, MEDIUM: true, LOW: false },
+          };
+        case 'closing':
+          return {
+            disclaimer: 'CONFIDENTIAL - This report contains sensitive security information intended solely for the authorized recipient. ' +
+              'The findings and recommendations herein are based on automated OSINT collection at a point in time and may not reflect the current state. ' +
+              'Unauthorized disclosure, copying, or distribution of this report is strictly prohibited. ' +
+              'The assessor assumes no liability for actions taken based on these findings.',
+            watermark: true,
+          };
+        default:
+          return {};
+      }
+    }
+
+    // =========================================================================
+    // CANVAS RENDERING
+    // =========================================================================
+    function renderCanvas() {
+      if (!dom.canvas) return;
+
+      if (state.canvasSections.length === 0) {
+        dom.canvas.innerHTML =
+          '<div class="rb-canvas-empty">' +
+          '<div class="rb-canvas-empty-icon">' +
+            '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">' +
+            '<rect x="3" y="3" width="18" height="18" rx="2"/>' +
+            '<line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>' +
+            '</svg>' +
+          '</div>' +
+          '<div class="rb-canvas-empty-text">Click <strong>+</strong> on any section in the sidebar to add it to your report</div>' +
+          '<div class="rb-canvas-empty-hint">Or select a template from the dropdown above</div>' +
+          '</div>';
+        return;
+      }
+
+      var html = '';
+      state.canvasSections.forEach(function(sec, index) {
+        var secType = SECTION_MAP[sec.typeId] || { icon: 'cover', name: sec.typeId, description: '' };
+        var isSelected = state.selectedSection === sec.instanceId;
+        var itemCount = getItemCount(sec);
+        var badge = itemCount !== null ? '<span class="card-badge">' + itemCount + ' items</span>' : '';
+        var colorClass = secType.iconColor ? ' rb-palette-icon' + secType.iconColor : '';
+        var displayTitle = sec.config.title || secType.name;
+
+        html += '<div class="canvas-card' + (isSelected ? ' canvas-card-selected' : '') + '"' +
+                ' data-instance="' + sec.instanceId + '" data-index="' + index + '" draggable="true">';
+        html += '<div class="card-drag-handle" title="Drag to reorder">&#8942;&#8942;</div>';
+        html += '<div class="canvas-card-num">' + (index + 1) + '</div>';
+        html += '<div class="card-body">';
+        html += '<div class="card-icon' + colorClass + '">' + getSvgIcon(secType.icon, 18) + '</div>';
+        html += '<div class="card-info">';
+        html += '<div class="card-title">' + escapeHtml(displayTitle) + '</div>';
+        html += '<div class="card-desc">' + escapeHtml(secType.description) + '</div>';
+        html += '</div>';
+        html += badge;
+        html += '</div>';
+        html += '<div class="card-actions">';
+        html += '<button class="card-btn configure" title="Configure" data-instance="' + sec.instanceId + '">' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+                '<circle cx="12" cy="12" r="3"/>' +
+                '<path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>' +
+                '</svg></button>';
+        html += '<button class="card-btn remove" title="Remove" data-instance="' + sec.instanceId + '">' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+                '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>' +
+                '</svg></button>';
+        html += '</div>';
+        html += '</div>';
+      });
+
+      dom.canvas.innerHTML = html;
+      bindCanvasEvents();
+    }
+
+    function getItemCount(sec) {
+      if (!state.sessionData) return null;
+      switch (sec.typeId) {
+        case 'critical_findings':
+        case 'vulnerabilities':
+          return getFilteredVulnResults(sec).length;
+        case 'attack_surface': return getAttackSurfaceResults().length;
+        case 'threat_intel': return getBreachResults().length;
+        case 'digital_identity': return getDigitalIdentityResults().length;
+        case 'enumeration': return getEnumerationResults().length;
+        case 'ioc_table': return getIOCItems().length;
+        case 'mitre_mapping': return getMitreItems().length;
+        case 'timeline': return getTimelineItems().length;
+        default: return null;
+      }
+    }
+
+    // =========================================================================
+    // CANVAS DRAG AND DROP
+    // =========================================================================
+    var dragSourceIndex = null;
+
+    function bindCanvasEvents() {
+      var cards = dom.canvas.querySelectorAll('.canvas-card');
+
+      cards.forEach(function(card) {
+        card.addEventListener('click', function(e) {
+          if (e.target.closest('.card-btn.remove')) return;
+          selectSection(card.dataset.instance);
+        });
+
+        var removeBtn = card.querySelector('.card-btn.remove');
+        if (removeBtn) {
+          removeBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            removeSection(card.dataset.instance);
+          });
+        }
+
+        var configureBtn = card.querySelector('.card-btn.configure');
+        if (configureBtn) {
+          configureBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            selectSection(card.dataset.instance);
+          });
+        }
+
+        card.addEventListener('dragstart', handleDragStart);
+        card.addEventListener('dragend', handleDragEnd);
+        card.addEventListener('dragover', handleDragOver);
+        card.addEventListener('dragenter', handleDragEnter);
+        card.addEventListener('dragleave', handleDragLeave);
+        card.addEventListener('drop', handleDrop);
+      });
+    }
+
+    function handleDragStart(e) {
+      state.isDragging = true;
+      dragSourceIndex = parseInt(e.currentTarget.dataset.index);
+      e.currentTarget.classList.add('canvas-card-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', dragSourceIndex.toString());
+    }
+
+    function handleDragEnd(e) {
+      state.isDragging = false;
+      dragSourceIndex = null;
+      e.currentTarget.classList.remove('canvas-card-dragging');
+      dom.canvas.querySelectorAll('.canvas-card').forEach(function(c) {
+        c.classList.remove('drag-over-top', 'drag-over-bottom', 'canvas-card-dragging');
+      });
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      var card = e.currentTarget;
+      var rect = card.getBoundingClientRect();
+      var midY = rect.top + rect.height / 2;
+      card.classList.remove('drag-over-top', 'drag-over-bottom');
+      if (e.clientY < midY) {
+        card.classList.add('drag-over-top');
+      } else {
+        card.classList.add('drag-over-bottom');
+      }
+    }
+
+    function handleDragEnter(e) {
+      e.preventDefault();
+    }
+
+    function handleDragLeave(e) {
+      e.currentTarget.classList.remove('drag-over-top', 'drag-over-bottom');
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      e.stopPropagation();
+
+      var targetCard = e.currentTarget;
+      targetCard.classList.remove('drag-over-top', 'drag-over-bottom');
+
+      var fromIndex = parseInt(e.dataTransfer.getData('text/plain'));
+      var toIndex = parseInt(targetCard.dataset.index);
+
+      if (isNaN(fromIndex) || isNaN(toIndex) || fromIndex === toIndex) return;
+
+      var rect = targetCard.getBoundingClientRect();
+      var midY = rect.top + rect.height / 2;
+      var insertAfter = e.clientY >= midY;
+
+      var movedItem = state.canvasSections.splice(fromIndex, 1)[0];
+      var newIndex = toIndex;
+      if (fromIndex < toIndex) newIndex--;
+      if (insertAfter) newIndex++;
+      newIndex = Math.max(0, Math.min(state.canvasSections.length, newIndex));
+
+      state.canvasSections.splice(newIndex, 0, movedItem);
+      renderCanvas();
+
+      if (state.selectedSection === movedItem.instanceId) {
+        selectSection(movedItem.instanceId);
+      }
+    }
+
+    // =========================================================================
+    // PROPERTIES PANEL RENDERING
+    // =========================================================================
+    function renderProperties(sec) {
+      if (!dom.propertiesContent) return;
+      var html = '';
+
+      switch (sec.typeId) {
+        case 'cover': html = renderCoverProps(sec); break;
+        case 'executive_summary': html = renderExecSummaryProps(sec); break;
+        case 'methodology': html = renderMethodologyProps(sec); break;
+        case 'critical_findings': html = renderVulnSectionProps(sec, true); break;
+        case 'vulnerabilities': html = renderVulnSectionProps(sec, false); break;
+        case 'attack_surface': html = renderAttackSurfaceProps(sec); break;
+        case 'threat_intel': html = renderThreatIntelProps(sec); break;
+        case 'digital_identity': html = renderDigitalIdentityProps(sec); break;
+        case 'enumeration': html = renderEnumerationProps(sec); break;
+        case 'custom_text': html = renderCustomTextProps(sec); break;
+        case 'custom_image': html = renderCustomImageProps(sec); break;
+        case 'ioc_table': html = renderIOCTableProps(sec); break;
+        case 'mitre_mapping': html = renderMitreProps(sec); break;
+        case 'timeline': html = renderTimelineProps(sec); break;
+        case 'recommendations': html = renderRecommendationsProps(sec); break;
+        case 'closing': html = renderClosingProps(sec); break;
+        default: html = '<p class="props-hint">No configuration available for this section.</p>';
+      }
+
+      dom.propertiesContent.innerHTML = html;
+      bindPropertiesEvents(sec);
+    }
+
+    function renderCoverProps(sec) {
+      var c = sec.config;
+      return '<div class="props-group">' +
+        '<label class="props-label">Report Title</label>' +
+        '<input type="text" class="props-input" data-field="title" value="' + escapeAttr(c.title) + '" />' +
+        '</div>' +
+        '<div class="props-group">' +
+        '<label class="props-label">Subtitle</label>' +
+        '<input type="text" class="props-input" data-field="subtitle" value="' + escapeAttr(c.subtitle) + '" />' +
+        '</div>' +
+        '<div class="props-group">' +
+        '<label class="props-label">Analyst Name</label>' +
+        '<input type="text" class="props-input" data-field="analyst" value="' + escapeAttr(c.analyst) + '" placeholder="Your name" />' +
+        '</div>' +
+        '<div class="props-group">' +
+        '<label class="props-label">Date</label>' +
+        '<input type="date" class="props-input" data-field="date" value="' + escapeAttr(c.date) + '" />' +
+        '</div>' +
+        '<div class="props-group">' +
+        '<label class="props-label">Company Name</label>' +
+        '<input type="text" class="props-input" data-field="companyName" value="' + escapeAttr(c.companyName) + '" placeholder="Company / Organization" />' +
+        '</div>' +
+        '<div class="props-group">' +
+        '<label class="props-label">Logo</label>' +
+        '<div class="props-dropzone" id="logoDropzone">' +
+        (c.logo ? '<img src="' + c.logo + '" class="props-logo-preview" alt="Logo" />' : '<span class="dropzone-text">Drag &amp; drop or click to upload logo</span>') +
+        '<input type="file" accept="image/*" class="props-file-input" data-field="logo" id="logoFileInput" />' +
+        '</div></div>';
+    }
+
+    function renderExecSummaryProps(sec) {
+      var c = sec.config;
+      var aiSummary = extractAISummary();
+      return '<div class="props-group">' +
+        '<label class="props-toggle-row">' +
+        '<input type="checkbox" class="props-checkbox" data-field="autoGenerate" ' + (c.autoGenerate ? 'checked' : '') + ' />' +
+        '<span>Auto-generate from AI analysis</span>' +
+        '</label>' +
+        (aiSummary ? '<p class="props-hint">AI summary available from scan results.</p>' : '<p class="props-hint props-hint-warn">No AI summary found in session data.</p>') +
+        '</div>' +
+        '<div class="props-group">' +
+        '<label class="props-label">Summary Content</label>' +
+        '<textarea class="props-textarea props-textarea-large" data-field="content" placeholder="Enter executive summary...">' + escapeHtml(c.content) + '</textarea>' +
+        '</div>';
+    }
+
+    function renderMethodologyProps(sec) {
+      return '<div class="props-group">' +
+        '<label class="props-label">Methodology Description</label>' +
+        '<textarea class="props-textarea props-textarea-large" data-field="content" placeholder="Describe the assessment methodology...">' + escapeHtml(sec.config.content) + '</textarea>' +
+        '</div>';
+    }
+
+    function getEditedField(resultId, field) {
+      var edits = state.editedResults[resultId];
+      return edits && edits[field] !== undefined ? edits[field] : null;
+    }
+
+    function setEditedField(resultId, field, value) {
+      if (!state.editedResults[resultId]) state.editedResults[resultId] = {};
+      state.editedResults[resultId][field] = value;
+    }
+
+    function getMergedResultData(item) {
+      var id = getResultId(item);
+      var d = item.data || {};
+      var edits = state.editedResults[id] || {};
+
+      // Smart title extraction based on result type
+      var autoTitle = d.title || d.name || d.breachName || d.breachTitle || d.cveId || d.vulnerability || '';
+      if (!autoTitle) {
+        if (d.email) autoTitle = d.email;
+        else if (d.domain && d.port) autoTitle = d.domain + ':' + d.port;
+        else if (d.url) autoTitle = d.url;
+        else if (d.domain) autoTitle = d.domain;
+        else if (d.ip) autoTitle = d.ip;
+        else if (d.username) autoTitle = d.username;
+        else if (d.platform) autoTitle = d.platform;
+        else if (d.query) autoTitle = d.query;
+        else if (d.host) autoTitle = d.host;
+        else autoTitle = (item.type || 'Finding').replace(/_/g, ' ');
+      }
+
+      // Smart description extraction — try note/detail/warning first as full-sentence fallback
+      var autoDesc = d.description || d.note || d.warning || '';
+      if (!autoDesc) {
+        var descParts = [];
+        if (d.email && d.email !== autoTitle) descParts.push('Email: ' + d.email);
+        if (d.username && d.username !== autoTitle) descParts.push('Username: ' + d.username);
+        if (d.password) descParts.push('Password: ' + d.password.substring(0, 3) + '***');
+        else if (d.password_masked) descParts.push('Password: ' + d.password_masked);
+        if (d.hash) descParts.push('Hash: ' + d.hash.substring(0, 12) + '...');
+        else if (d.hash_type) descParts.push('Hash type: ' + d.hash_type);
+        if (d.breachName && d.breachName !== autoTitle) descParts.push('Breach: ' + d.breachName);
+        if (d.breachDate || d.date) descParts.push('Date: ' + (d.breachDate || d.date));
+        if (d.dataClasses) descParts.push('Exposed: ' + (Array.isArray(d.dataClasses) ? d.dataClasses.join(', ') : d.dataClasses));
+        if (d.breachNames && Array.isArray(d.breachNames)) descParts.push('Breaches: ' + d.breachNames.slice(0, 5).join(', '));
+        if (d.sources && Array.isArray(d.sources)) descParts.push('Sources: ' + d.sources.slice(0, 5).join(', '));
+        if (d.totalBreaches) descParts.push('Total breaches: ' + d.totalBreaches);
+        if (d.totalRecords) descParts.push('Records: ' + d.totalRecords);
+        if (d.totalFound) descParts.push('Found: ' + d.totalFound);
+        if (d.recordCount) descParts.push('Records: ' + d.recordCount);
+        if (d.breachCount) descParts.push('Breach count: ' + d.breachCount);
+        if (d.pwnCount) descParts.push('Pwned: ' + Number(d.pwnCount).toLocaleString());
+        if (d.plaintextPasswords) descParts.push('Plaintext: ' + d.plaintextPasswords);
+        if (d.hashedPasswords) descParts.push('Hashed: ' + d.hashedPasswords);
+        if (d.occurrences) descParts.push('Occurrences: ' + d.occurrences);
+        if (d.reputation) descParts.push('Reputation: ' + d.reputation);
+        if (d.stealer_family) descParts.push('Stealer: ' + d.stealer_family);
+        if (d.malware_path) descParts.push('Malware: ' + d.malware_path);
+        if (d.technology) descParts.push('Technology: ' + d.technology);
+        if (d.version) descParts.push('Version: ' + d.version);
+        if (d.service) descParts.push('Service: ' + d.service);
+        if (d.port) descParts.push('Port: ' + d.port);
+        if (d.cveId && d.cveId !== autoTitle) descParts.push('CVE: ' + d.cveId);
+        if (d.cvss) descParts.push('CVSS: ' + d.cvss);
+        if (d.snippet) descParts.push(d.snippet);
+        if (d.remediation) descParts.push('Fix: ' + d.remediation);
+        if (d.detail) descParts.push(d.detail);
+        if (d.finding) descParts.push(d.finding);
+        if (d.impact) descParts.push('Impact: ' + d.impact);
+        if (d.category) descParts.push('Category: ' + d.category);
+        autoDesc = descParts.join(' | ');
+      }
+
+      return {
+        title: edits.title !== undefined ? edits.title : autoTitle,
+        severity: edits.severity !== undefined ? edits.severity : (d.severity || 'INFO'),
+        description: edits.description !== undefined ? edits.description : autoDesc,
+        source: item.source || '',
+        confidence: item.confidence || 0,
+      };
+    }
+
+    function renderExpandableVulnItem(item, sec) {
+      var id = getResultId(item);
+      var c = sec.config;
+      var checked = !c.selectedIds || c.selectedIds.indexOf(id) !== -1;
+      var merged = getMergedResultData(item);
+      var sev = merged.severity.toUpperCase();
+      var conf = Math.round(merged.confidence * 100);
+      var isExpanded = !!state.expandedItems[id];
+      var d = item.data || {};
+      var fullDesc = merged.description;
+      var fullTitle = merged.title;
+
+      var html = '<div class="props-item-row" data-result-id="' + escapeAttr(id) + '">';
+      html += '<input type="checkbox" class="props-item-check" data-result-id="' + escapeAttr(id) + '" ' + (checked ? 'checked' : '') + ' />';
+      html += '<span class="severity-badge sev-' + sev.toLowerCase() + '">' + sev + '</span>';
+      html += '<span class="props-item-title-wrap" data-expand-id="' + escapeAttr(id) + '">';
+      html += '<span class="props-item-chevron' + (isExpanded ? ' expanded' : '') + '">' +
+              '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="9 18 15 12 9 6"/></svg></span>';
+      html += '<span class="props-item-title">' + escapeHtml(fullTitle) + '</span>';
+      html += '</span>';
+      html += '<span class="props-item-source">' + escapeHtml(merged.source) + '</span>';
+      html += '<span class="props-item-conf">' + conf + '%</span>';
+
+      // Expanded detail
+      html += '<div class="props-item-detail' + (isExpanded ? ' open' : '') + '" data-detail-id="' + escapeAttr(id) + '">';
+      if (d.url) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">URL</span><span class="props-item-detail-value">' + escapeHtml(d.url) + '</span></div>';
+      if (d.cve) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">CVE</span><span class="props-item-detail-value">' + escapeHtml(d.cve) + '</span></div>';
+
+      // Inline edit controls
+      html += '<div class="props-item-edit-group"><label>Title</label>';
+      html += '<input type="text" class="props-item-edit-input" data-edit-field="title" data-edit-id="' + escapeAttr(id) + '" value="' + escapeAttr(fullTitle) + '" /></div>';
+      html += '<div class="props-item-edit-group"><label>Severity</label>';
+      html += '<select class="props-item-edit-select" data-edit-field="severity" data-edit-id="' + escapeAttr(id) + '">';
+      ['CRITICAL','HIGH','MEDIUM','LOW','INFO'].forEach(function(s) {
+        html += '<option value="' + s + '"' + (sev === s ? ' selected' : '') + '>' + s + '</option>';
+      });
+      html += '</select></div>';
+      html += '<div class="props-item-edit-group"><label>Description</label>';
+      html += '<textarea class="props-item-edit-textarea" data-edit-field="description" data-edit-id="' + escapeAttr(id) + '">' + escapeHtml(fullDesc) + '</textarea></div>';
+
+      html += '<div class="props-item-edit-row">';
+      html += '<button class="props-item-include-toggle ' + (checked ? 'included' : 'excluded') + '" data-toggle-id="' + escapeAttr(id) + '">' +
+              (checked ? 'Included' : 'Excluded') + '</button>';
+      html += '</div>';
+      html += '</div>'; // detail
+      html += '</div>'; // row
+      return html;
+    }
+
+    function renderVulnSectionProps(sec, criticalOnly) {
+      var c = sec.config;
+      var severities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'];
+      var items = getFilteredVulnResults(sec);
+
+      var html = '<div class="props-group">' +
+        '<label class="props-label">Severity Filter</label>' +
+        '<div class="props-pills">';
+      severities.forEach(function(sev) {
+        html += '<button class="props-pill props-pill-sev-' + sev.toLowerCase() +
+                (c.severityFilters[sev] ? ' props-pill-active' : '') +
+                '" data-severity="' + sev + '" data-pill-type="severity">' + sev + '</button>';
+      });
+      html += '</div></div>';
+
+      html += '<div class="props-group">' +
+        '<label class="props-label">Confidence Threshold: <span id="confValue">' + c.confidenceThreshold + '%</span></label>' +
+        '<input type="range" class="props-slider" data-field="confidenceThreshold" min="0" max="100" value="' + c.confidenceThreshold + '" />' +
+        '</div>';
+
+      html += '<div class="props-group">';
+      html += '<div class="props-list-header"><span>' + items.length + ' matching results</span>';
+      html += '<div class="props-list-header-actions">';
+      html += '<button class="props-mini-btn" data-action="selectAll">Select All</button>';
+      html += '<button class="props-mini-btn" data-action="deselectAll">Deselect All</button>';
+      html += '</div></div>';
+      html += '<div class="props-item-list">';
+
+      items.forEach(function(item) {
+        html += renderExpandableVulnItem(item, sec);
+      });
+
+      html += '</div></div>';
+      return html;
+    }
+
+    function renderAttackSurfaceProps(sec) {
+      var c = sec.config;
+      var subsections = {
+        subdomains: 'Subdomains', dns: 'DNS Records', ports: 'Ports',
+        technologies: 'Technologies', ssl: 'SSL/TLS', waf: 'WAF', cloud: 'Cloud Assets',
+      };
+
+      var html = '<div class="props-group"><label class="props-label">Sub-sections</label><div class="props-toggles">';
+      Object.keys(subsections).forEach(function(key) {
+        var items = getAttackSurfaceBySubsection(key);
+        html += '<label class="props-toggle-row">' +
+          '<input type="checkbox" class="props-subsection-check" data-subsection="' + key + '" ' + (c.subsections[key] ? 'checked' : '') + ' />' +
+          '<span>' + subsections[key] + ' (' + items.length + ')</span></label>';
+      });
+      html += '</div></div>';
+
+      var allItems = getAttackSurfaceResults();
+      html += renderItemChecklist(sec, allItems);
+      return html;
+    }
+
+    function renderThreatIntelProps(sec) {
+      var c = sec.config;
+      var subsections = {
+        breaches: 'Breaches', credentials: 'Credentials', darkweb: 'Dark Web',
+        pastes: 'Pastes', threatfeeds: 'Threat Feeds',
+      };
+
+      var html = '<div class="props-group"><label class="props-label">Sub-sections</label><div class="props-toggles">';
+      Object.keys(subsections).forEach(function(key) {
+        var items = getThreatIntelBySubsection(key);
+        html += '<label class="props-toggle-row">' +
+          '<input type="checkbox" class="props-subsection-check" data-subsection="' + key + '" ' + (c.subsections[key] ? 'checked' : '') + ' />' +
+          '<span>' + subsections[key] + ' (' + items.length + ')</span></label>';
+      });
+      html += '</div></div>';
+
+      var allItems = getBreachResults();
+      html += renderItemChecklist(sec, allItems);
+      return html;
+    }
+
+    function renderDigitalIdentityProps(sec) {
+      var c = sec.config;
+      var subsections = { social: 'Social Profiles', emails: 'Emails', usernames: 'Usernames', phones: 'Phones' };
+
+      var html = '<div class="props-group"><label class="props-label">Sub-sections</label><div class="props-toggles">';
+      Object.keys(subsections).forEach(function(key) {
+        var items = getIdentityBySubsection(key);
+        html += '<label class="props-toggle-row">' +
+          '<input type="checkbox" class="props-subsection-check" data-subsection="' + key + '" ' + (c.subsections[key] ? 'checked' : '') + ' />' +
+          '<span>' + subsections[key] + ' (' + items.length + ')</span></label>';
+      });
+      html += '</div></div>';
+
+      var allItems = getDigitalIdentityResults();
+      html += renderItemChecklist(sec, allItems);
+      return html;
+    }
+
+    function renderEnumerationProps(sec) {
+      var c = sec.config;
+      var subsections = { subdomain: 'Subdomain', directory: 'Directory', file: 'File', api: 'API', backup: 'Backup', vhost: 'VHost' };
+      var statusCodes = ['200', '301', '403', 'other'];
+
+      var html = '<div class="props-group"><label class="props-label">Brute Force Modes</label><div class="props-toggles">';
+      Object.keys(subsections).forEach(function(key) {
+        html += '<label class="props-toggle-row">' +
+          '<input type="checkbox" class="props-subsection-check" data-subsection="' + key + '" ' + (c.subsections[key] ? 'checked' : '') + ' />' +
+          '<span>' + subsections[key] + '</span></label>';
+      });
+      html += '</div></div>';
+
+      html += '<div class="props-group"><label class="props-label">Status Filter</label><div class="props-pills">';
+      statusCodes.forEach(function(code) {
+        html += '<button class="props-pill' + (c.statusFilters[code] ? ' props-pill-active' : '') +
+                '" data-status="' + code + '" data-pill-type="status">' + code + '</button>';
+      });
+      html += '</div></div>';
+
+      var allItems = getEnumerationResults();
+      html += renderItemChecklist(sec, allItems);
+      return html;
+    }
+
+    function renderCustomTextProps(sec) {
+      var c = sec.config;
+      return '<div class="props-group">' +
+        '<label class="props-label">Section Title</label>' +
+        '<input type="text" class="props-input" data-field="title" value="' + escapeAttr(c.title) + '" />' +
+        '</div>' +
+        '<div class="props-group">' +
+        '<label class="props-label">Content</label>' +
+        '<div class="props-toolbar">' +
+        '<button class="props-toolbar-btn" data-format="bold" title="Bold"><b>B</b></button>' +
+        '<button class="props-toolbar-btn" data-format="italic" title="Italic"><i>I</i></button>' +
+        '<button class="props-toolbar-btn" data-format="heading" title="Heading">H</button>' +
+        '<button class="props-toolbar-btn" data-format="bullet" title="Bullet List">&#8226;</button>' +
+        '</div>' +
+        '<textarea class="props-textarea props-textarea-large" data-field="content" id="customTextArea" placeholder="Enter your content...">' + escapeHtml(c.content) + '</textarea>' +
+        '</div>';
+    }
+
+    function renderCustomImageProps(sec) {
+      var c = sec.config;
+      var widths = ['full', 'half', 'quarter'];
+      var html = '<div class="props-group">' +
+        '<label class="props-label">Image</label>' +
+        '<div class="props-dropzone" id="imageDropzone">' +
+        (c.imageData ? '<img src="' + c.imageData + '" class="props-image-preview" alt="Uploaded" />' : '<span class="dropzone-text">Drag &amp; drop or click to upload image</span>') +
+        '<input type="file" accept="image/*" class="props-file-input" data-field="imageData" id="imageFileInput" />' +
+        '</div></div>';
+
+      html += '<div class="props-group">' +
+        '<label class="props-label">Caption</label>' +
+        '<input type="text" class="props-input" data-field="caption" value="' + escapeAttr(c.caption) + '" placeholder="Image caption..." />' +
+        '</div>';
+
+      html += '<div class="props-group"><label class="props-label">Width</label><div class="props-pills">';
+      widths.forEach(function(w) {
+        html += '<button class="props-pill' + (c.width === w ? ' props-pill-active' : '') +
+                '" data-width="' + w + '" data-pill-type="width">' +
+                w.charAt(0).toUpperCase() + w.slice(1) + '</button>';
+      });
+      html += '</div></div>';
+      return html;
+    }
+
+    function renderIOCTableProps(sec) {
+      var c = sec.config;
+      var types = { ips: 'IPs', domains: 'Domains', urls: 'URLs', hashes: 'Hashes', emails: 'Emails' };
+
+      var html = '<div class="props-group"><label class="props-label">IOC Types</label><div class="props-pills">';
+      Object.keys(types).forEach(function(key) {
+        html += '<button class="props-pill' + (c.typeFilters[key] ? ' props-pill-active' : '') +
+                '" data-ioc-type="' + key + '" data-pill-type="iocType">' + types[key] + '</button>';
+      });
+      html += '</div></div>';
+
+      var allItems = getIOCItems();
+      html += renderItemChecklist(sec, allItems);
+      return html;
+    }
+
+    function renderMitreProps(sec) {
+      var c = sec.config;
+      var mitre = getMitreItems();
+      var tacticsSet = {};
+      mitre.forEach(function(m) {
+        var t = m.tactic || (m.data && m.data.tactic);
+        if (t) tacticsSet[t] = true;
+      });
+      var tactics = Object.keys(tacticsSet);
+
+      var html = '<div class="props-group"><label class="props-label">Tactics (' + tactics.length + ' found)</label><div class="props-toggles">';
+      tactics.forEach(function(tactic) {
+        var enabled = !c.enabledTactics || c.enabledTactics.indexOf(tactic) !== -1;
+        html += '<label class="props-toggle-row">' +
+          '<input type="checkbox" class="props-tactic-check" data-tactic="' + escapeAttr(tactic) + '" ' + (enabled ? 'checked' : '') + ' />' +
+          '<span>' + escapeHtml(tactic) + '</span></label>';
+      });
+      html += '</div></div>';
+
+      if (mitre.length === 0) {
+        html += '<p class="props-hint props-hint-warn">No MITRE ATT&CK mappings found in session data.</p>';
+      } else {
+        html += '<p class="props-hint">' + mitre.length + ' technique(s) mapped.</p>';
+      }
+      return html;
+    }
+
+    function renderTimelineProps(sec) {
+      var c = sec.config;
+      var events = getTimelineItems();
+      var eventTypesSet = {};
+      events.forEach(function(e) {
+        var t = e.type || (e.data && e.data.type) || 'event';
+        eventTypesSet[t] = true;
+      });
+      var eventTypes = Object.keys(eventTypesSet);
+
+      var html = '<div class="props-group">' +
+        '<label class="props-label">Date Range</label>' +
+        '<div class="props-date-range">' +
+        '<input type="date" class="props-input props-input-half" data-field="dateRange.start" value="' + escapeAttr(c.dateRange.start) + '" />' +
+        '<span class="props-range-sep">to</span>' +
+        '<input type="date" class="props-input props-input-half" data-field="dateRange.end" value="' + escapeAttr(c.dateRange.end) + '" />' +
+        '</div></div>';
+
+      html += '<div class="props-group"><label class="props-label">Event Types</label><div class="props-toggles">';
+      eventTypes.forEach(function(et) {
+        var enabled = !c.eventTypes || c.eventTypes.indexOf(et) !== -1;
+        html += '<label class="props-toggle-row">' +
+          '<input type="checkbox" class="props-event-check" data-event-type="' + escapeAttr(et) + '" ' + (enabled ? 'checked' : '') + ' />' +
+          '<span>' + escapeHtml(et) + '</span></label>';
+      });
+      html += '</div></div>';
+
+      if (events.length === 0) {
+        html += '<p class="props-hint props-hint-warn">No timeline events found in session data.</p>';
+      } else {
+        html += '<p class="props-hint">' + events.length + ' event(s) found.</p>';
+      }
+      return html;
+    }
+
+    function renderRecommendationsProps(sec) {
+      var c = sec.config;
+      var priorities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
+
+      var html = '<div class="props-group"><label class="props-label">Priority Filter</label><div class="props-pills">';
+      priorities.forEach(function(p) {
+        html += '<button class="props-pill props-pill-sev-' + p.toLowerCase() +
+                (c.priorities[p] ? ' props-pill-active' : '') +
+                '" data-priority="' + p + '" data-pill-type="priority">' + p + '</button>';
+      });
+      html += '</div></div>';
+
+      html += '<div class="props-group">' +
+        '<label class="props-label">Recommendations</label>' +
+        '<textarea class="props-textarea props-textarea-large" data-field="content" placeholder="Enter recommendations...">' + escapeHtml(c.content) + '</textarea>' +
+        '</div>';
+      return html;
+    }
+
+    function renderClosingProps(sec) {
+      var c = sec.config;
+      return '<div class="props-group">' +
+        '<label class="props-label">Disclaimer Text</label>' +
+        '<textarea class="props-textarea props-textarea-large" data-field="disclaimer" placeholder="Enter disclaimer...">' + escapeHtml(c.disclaimer) + '</textarea>' +
+        '</div>' +
+        '<div class="props-group">' +
+        '<label class="props-toggle-row">' +
+        '<input type="checkbox" class="props-checkbox" data-field="watermark" ' + (c.watermark ? 'checked' : '') + ' />' +
+        '<span>"Confidential" Watermark</span>' +
+        '</label></div>';
+    }
+
+    function renderExpandableGenericItem(item, sec) {
+      var id = getResultId(item);
+      var c = sec.config;
+      var checked = !c.selectedIds || c.selectedIds.indexOf(id) !== -1;
+      var d = item.data || {};
+      var edits = state.editedResults[id] || {};
+      var title = edits.title !== undefined ? edits.title : getItemDisplayTitle(item);
+      var description = edits.description !== undefined ? edits.description : (d.description || d.summary || '');
+      var severity = edits.severity !== undefined ? edits.severity : (d.severity || '');
+      var source = item.source || '';
+      var isExpanded = !!state.expandedItems[id];
+
+      var html = '<div class="props-item-row" data-result-id="' + escapeAttr(id) + '">';
+      html += '<input type="checkbox" class="props-item-check" data-result-id="' + escapeAttr(id) + '" ' + (checked ? 'checked' : '') + ' />';
+      if (severity) {
+        html += '<span class="severity-badge sev-' + severity.toLowerCase() + '">' + severity.toUpperCase() + '</span>';
+      }
+      html += '<span class="props-item-title-wrap" data-expand-id="' + escapeAttr(id) + '">';
+      html += '<span class="props-item-chevron' + (isExpanded ? ' expanded' : '') + '">' +
+              '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="9 18 15 12 9 6"/></svg></span>';
+      html += '<span class="props-item-title">' + escapeHtml(title) + '</span>';
+      html += '</span>';
+      html += '<span class="props-item-source">' + escapeHtml(source) + '</span>';
+
+      // Expanded detail
+      html += '<div class="props-item-detail' + (isExpanded ? ' open' : '') + '" data-detail-id="' + escapeAttr(id) + '">';
+      // Show key data fields
+      if (d.email) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">Email</span><span class="props-item-detail-value">' + escapeHtml(d.email) + '</span></div>';
+      if (d.url) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">URL</span><span class="props-item-detail-value">' + escapeHtml(d.url) + '</span></div>';
+      if (d.domain) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">Domain</span><span class="props-item-detail-value">' + escapeHtml(d.domain) + '</span></div>';
+      if (d.ip) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">IP</span><span class="props-item-detail-value">' + escapeHtml(d.ip) + '</span></div>';
+      if (d.breachName) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">Breach</span><span class="props-item-detail-value">' + escapeHtml(d.breachName) + '</span></div>';
+      if (d.platform) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">Platform</span><span class="props-item-detail-value">' + escapeHtml(d.platform) + '</span></div>';
+      if (d.date) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">Date</span><span class="props-item-detail-value">' + escapeHtml(d.date) + '</span></div>';
+      if (d.recordCount) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">Records</span><span class="props-item-detail-value">' + d.recordCount.toLocaleString() + '</span></div>';
+      if (item.confidence) html += '<div class="props-item-detail-row"><span class="props-item-detail-label">Confidence</span><span class="props-item-detail-value">' + Math.round(item.confidence * 100) + '%</span></div>';
+
+      // Inline edit controls
+      html += '<div class="props-item-edit-group"><label>Title</label>';
+      html += '<input type="text" class="props-item-edit-input" data-edit-field="title" data-edit-id="' + escapeAttr(id) + '" value="' + escapeAttr(title) + '" /></div>';
+      if (severity || d.severity) {
+        html += '<div class="props-item-edit-group"><label>Severity</label>';
+        html += '<select class="props-item-edit-select" data-edit-field="severity" data-edit-id="' + escapeAttr(id) + '">';
+        ['CRITICAL','HIGH','MEDIUM','LOW','INFO'].forEach(function(s) {
+          html += '<option value="' + s + '"' + ((severity || 'INFO').toUpperCase() === s ? ' selected' : '') + '>' + s + '</option>';
+        });
+        html += '</select></div>';
+      }
+      html += '<div class="props-item-edit-group"><label>Description</label>';
+      html += '<textarea class="props-item-edit-textarea" data-edit-field="description" data-edit-id="' + escapeAttr(id) + '">' + escapeHtml(description) + '</textarea></div>';
+
+      html += '<div class="props-item-edit-row">';
+      html += '<button class="props-item-include-toggle ' + (checked ? 'included' : 'excluded') + '" data-toggle-id="' + escapeAttr(id) + '">' +
+              (checked ? 'Included' : 'Excluded') + '</button>';
+      html += '</div>';
+      html += '</div>'; // detail
+      html += '</div>'; // row
+      return html;
+    }
+
+    function renderItemChecklist(sec, items) {
+      var c = sec.config;
+      var html = '<div class="props-group">';
+      html += '<div class="props-list-header"><span>' + items.length + ' items</span>';
+      html += '<div class="props-list-header-actions">';
+      html += '<button class="props-mini-btn" data-action="selectAll">Select All</button>';
+      html += '<button class="props-mini-btn" data-action="deselectAll">Deselect All</button>';
+      html += '</div></div>';
+      html += '<div class="props-item-list">';
+
+      items.forEach(function(item) {
+        html += renderExpandableGenericItem(item, sec);
+      });
+
+      html += '</div></div>';
+      return html;
+    }
+
+    // =========================================================================
+    // PROPERTIES EVENT BINDING
+    // =========================================================================
+    function bindPropertiesEvents(sec) {
+      if (!dom.propertiesContent) return;
+      var content = dom.propertiesContent;
+
+      content.querySelectorAll('.props-input[data-field]').forEach(function(input) {
+        input.addEventListener('input', function() {
+          var field = input.dataset.field;
+          if (field.indexOf('.') !== -1) {
+            var parts = field.split('.');
+            if (!sec.config[parts[0]]) sec.config[parts[0]] = {};
+            sec.config[parts[0]][parts[1]] = input.value;
+          } else {
+            sec.config[field] = input.value;
+          }
+          if (field === 'title') renderCanvas();
+        });
+      });
+
+      content.querySelectorAll('.props-textarea[data-field]').forEach(function(ta) {
+        ta.addEventListener('input', function() {
+          sec.config[ta.dataset.field] = ta.value;
+        });
+      });
+
+      content.querySelectorAll('.props-checkbox[data-field]').forEach(function(cb) {
+        cb.addEventListener('change', function() {
+          sec.config[cb.dataset.field] = cb.checked;
+          if (cb.dataset.field === 'autoGenerate' && cb.checked) {
+            var summary = extractAISummary();
+            if (summary) {
+              sec.config.content = summary;
+              renderProperties(sec);
+            }
+          }
+        });
+      });
+
+      content.querySelectorAll('.props-pill[data-pill-type="severity"]').forEach(function(pill) {
+        pill.addEventListener('click', function() {
+          var sev = pill.dataset.severity;
+          sec.config.severityFilters[sev] = !sec.config.severityFilters[sev];
+          renderProperties(sec);
+          renderCanvas();
+        });
+      });
+
+      content.querySelectorAll('.props-pill[data-pill-type="status"]').forEach(function(pill) {
+        pill.addEventListener('click', function() {
+          var status = pill.dataset.status;
+          sec.config.statusFilters[status] = !sec.config.statusFilters[status];
+          renderProperties(sec);
+        });
+      });
+
+      content.querySelectorAll('.props-pill[data-pill-type="iocType"]').forEach(function(pill) {
+        pill.addEventListener('click', function() {
+          var iocType = pill.dataset.iocType;
+          sec.config.typeFilters[iocType] = !sec.config.typeFilters[iocType];
+          renderProperties(sec);
+        });
+      });
+
+      content.querySelectorAll('.props-pill[data-pill-type="width"]').forEach(function(pill) {
+        pill.addEventListener('click', function() {
+          sec.config.width = pill.dataset.width;
+          renderProperties(sec);
+        });
+      });
+
+      content.querySelectorAll('.props-pill[data-pill-type="priority"]').forEach(function(pill) {
+        pill.addEventListener('click', function() {
+          var priority = pill.dataset.priority;
+          sec.config.priorities[priority] = !sec.config.priorities[priority];
+          renderProperties(sec);
+        });
+      });
+
+      var slider = content.querySelector('.props-slider[data-field="confidenceThreshold"]');
+      if (slider) {
+        slider.addEventListener('input', function() {
+          sec.config.confidenceThreshold = parseInt(slider.value);
+          var label = content.querySelector('#confValue');
+          if (label) label.textContent = slider.value + '%';
+        });
+        slider.addEventListener('change', function() {
+          renderProperties(sec);
+          renderCanvas();
+        });
+      }
+
+      content.querySelectorAll('.props-subsection-check').forEach(function(cb) {
+        cb.addEventListener('change', function() {
+          sec.config.subsections[cb.dataset.subsection] = cb.checked;
+          renderProperties(sec);
+          renderCanvas();
+        });
+      });
+
+      content.querySelectorAll('.props-tactic-check').forEach(function(cb) {
+        cb.addEventListener('change', function() {
+          if (!sec.config.enabledTactics) {
+            var mitre = getMitreItems();
+            var tacticsSet = {};
+            mitre.forEach(function(m) {
+              var t = m.tactic || (m.data && m.data.tactic);
+              if (t) tacticsSet[t] = true;
+            });
+            sec.config.enabledTactics = Object.keys(tacticsSet);
+          }
+          var tactic = cb.dataset.tactic;
+          if (cb.checked) {
+            if (sec.config.enabledTactics.indexOf(tactic) === -1) sec.config.enabledTactics.push(tactic);
+          } else {
+            sec.config.enabledTactics = sec.config.enabledTactics.filter(function(t) { return t !== tactic; });
+          }
+        });
+      });
+
+      content.querySelectorAll('.props-event-check').forEach(function(cb) {
+        cb.addEventListener('change', function() {
+          if (!sec.config.eventTypes) {
+            var events = getTimelineItems();
+            var typesSet = {};
+            events.forEach(function(e) {
+              var t = e.type || (e.data && e.data.type) || 'event';
+              typesSet[t] = true;
+            });
+            sec.config.eventTypes = Object.keys(typesSet);
+          }
+          var et = cb.dataset.eventType;
+          if (cb.checked) {
+            if (sec.config.eventTypes.indexOf(et) === -1) sec.config.eventTypes.push(et);
+          } else {
+            sec.config.eventTypes = sec.config.eventTypes.filter(function(t) { return t !== et; });
+          }
+        });
+      });
+
+      content.querySelectorAll('.props-mini-btn[data-action]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var checks = content.querySelectorAll('.props-item-check');
+          var selectAll = btn.dataset.action === 'selectAll';
+          checks.forEach(function(cb) { cb.checked = selectAll; });
+          sec.config.selectedIds = selectAll ? null : [];
+          renderCanvas();
+        });
+      });
+
+      content.querySelectorAll('.props-item-check').forEach(function(cb) {
+        cb.addEventListener('change', function(e) {
+          e.stopPropagation();
+          var allChecks = content.querySelectorAll('.props-item-check');
+          var checkedIds = [];
+          allChecks.forEach(function(c) { if (c.checked) checkedIds.push(c.dataset.resultId); });
+          if (checkedIds.length === allChecks.length) {
+            sec.config.selectedIds = null;
+          } else {
+            sec.config.selectedIds = checkedIds;
+          }
+          // Update include/exclude toggle if visible
+          var row = cb.closest('.props-item-row');
+          if (row) {
+            var toggleBtn = row.querySelector('.props-item-include-toggle');
+            if (toggleBtn) {
+              toggleBtn.className = 'props-item-include-toggle ' + (cb.checked ? 'included' : 'excluded');
+              toggleBtn.textContent = cb.checked ? 'Included' : 'Excluded';
+            }
+          }
+          renderCanvas();
+        });
+      });
+
+      // Expand/collapse items
+      content.querySelectorAll('.props-item-title-wrap[data-expand-id]').forEach(function(wrap) {
+        wrap.addEventListener('click', function(e) {
+          e.stopPropagation();
+          e.preventDefault();
+          var id = wrap.dataset.expandId;
+          state.expandedItems[id] = !state.expandedItems[id];
+          var chevron = wrap.querySelector('.props-item-chevron');
+          if (chevron) chevron.classList.toggle('expanded', state.expandedItems[id]);
+          var detail = content.querySelector('.props-item-detail[data-detail-id="' + CSS.escape(id) + '"]');
+          if (detail) detail.classList.toggle('open', state.expandedItems[id]);
+        });
+      });
+
+      // Inline edit: title, severity, description
+      content.querySelectorAll('.props-item-edit-input[data-edit-field], .props-item-edit-textarea[data-edit-field]').forEach(function(input) {
+        input.addEventListener('input', function() {
+          var editId = input.dataset.editId;
+          var field = input.dataset.editField;
+          setEditedField(editId, field, input.value);
+          // Update displayed title in the row if editing title
+          if (field === 'title') {
+            var row = input.closest('.props-item-row');
+            if (row) {
+              var titleSpan = row.querySelector('.props-item-title');
+              if (titleSpan) titleSpan.textContent = input.value;
+            }
+          }
+        });
+        // Prevent click from collapsing
+        input.addEventListener('click', function(e) { e.stopPropagation(); });
+      });
+
+      content.querySelectorAll('.props-item-edit-select[data-edit-field="severity"]').forEach(function(sel) {
+        sel.addEventListener('change', function() {
+          var editId = sel.dataset.editId;
+          setEditedField(editId, 'severity', sel.value);
+          // Update severity badge in the row
+          var row = sel.closest('.props-item-row');
+          if (row) {
+            var badge = row.querySelector('.severity-badge');
+            if (badge) {
+              badge.className = 'severity-badge sev-' + sel.value.toLowerCase();
+              badge.textContent = sel.value;
+            }
+          }
+        });
+        sel.addEventListener('click', function(e) { e.stopPropagation(); });
+      });
+
+      // Include/Exclude toggle buttons
+      content.querySelectorAll('.props-item-include-toggle[data-toggle-id]').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          var toggleId = btn.dataset.toggleId;
+          var row = btn.closest('.props-item-row');
+          if (!row) return;
+          var cb = row.querySelector('.props-item-check');
+          if (!cb) return;
+          cb.checked = !cb.checked;
+          cb.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+      });
+
+      content.querySelectorAll('.props-file-input').forEach(function(input) {
+        var dropzone = input.closest('.props-dropzone');
+        if (dropzone) {
+          dropzone.addEventListener('click', function(e) {
+            if (e.target === input) return;
+            input.click();
+          });
+          dropzone.addEventListener('dragover', function(e) { e.preventDefault(); dropzone.classList.add('dropzone-active'); });
+          dropzone.addEventListener('dragleave', function() { dropzone.classList.remove('dropzone-active'); });
+          dropzone.addEventListener('drop', function(e) {
+            e.preventDefault();
+            dropzone.classList.remove('dropzone-active');
+            if (e.dataTransfer.files.length > 0) {
+              handleFileUpload(input.dataset.field, e.dataTransfer.files[0], sec);
+            }
+          });
+        }
+        input.addEventListener('change', function() {
+          if (input.files.length > 0) {
+            handleFileUpload(input.dataset.field, input.files[0], sec);
+          }
+        });
+      });
+
+      content.querySelectorAll('.props-toolbar-btn[data-format]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var ta = content.querySelector('#customTextArea');
+          if (!ta) return;
+          applyTextFormat(ta, btn.dataset.format);
+          sec.config.content = ta.value;
+        });
+      });
+    }
+
+    function handleFileUpload(field, file, sec) {
+      if (!file || !file.type.startsWith('image/')) return;
+
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        var dataUrl = e.target.result;
+        if (field === 'logo') {
+          sec.config.logo = dataUrl;
+          state.uploadedImages['cover_logo'] = dataUrl;
+        } else if (field === 'imageData') {
+          sec.config.imageData = dataUrl;
+          state.uploadedImages[sec.instanceId] = dataUrl;
+        }
+        renderProperties(sec);
+        uploadImageToServer(file, sec.instanceId);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function uploadImageToServer(file, instanceId) {
+      try {
+        var formData = new FormData();
+        formData.append('image', file);
+        formData.append('instanceId', instanceId);
+        await fetch('/api/report-builder/upload-image', { method: 'POST', body: formData });
+      } catch (err) {
+        console.warn('Image upload to server failed (will use base64 fallback):', err);
+      }
+    }
+
+    function applyTextFormat(textarea, format) {
+      var start = textarea.selectionStart;
+      var end = textarea.selectionEnd;
+      var text = textarea.value;
+      var selected = text.substring(start, end);
+      var replacement = '';
+
+      switch (format) {
+        case 'bold': replacement = '**' + (selected || 'bold text') + '**'; break;
+        case 'italic': replacement = '_' + (selected || 'italic text') + '_'; break;
+        case 'heading': replacement = '\n## ' + (selected || 'Heading') + '\n'; break;
+        case 'bullet':
+          replacement = selected
+            ? selected.split('\n').map(function(line) { return '- ' + line; }).join('\n')
+            : '- List item';
+          break;
+        default: return;
+      }
+
+      textarea.value = text.substring(0, start) + replacement + text.substring(end);
+      textarea.focus();
+      textarea.selectionStart = start;
+      textarea.selectionEnd = start + replacement.length;
+    }
+
+    // =========================================================================
+    // RESULT DATA EXTRACTION HELPERS
+    // =========================================================================
+    function getResults() {
+      return (state.sessionData && state.sessionData.results) ? state.sessionData.results : [];
+    }
+
+    function getResultId(result) {
+      if (result._rbId) return result._rbId;
+      var parts = [result.source || '', result.type || ''];
+      var d = result.data || {};
+      if (d.title) parts.push(d.title);
+      else if (d.email) parts.push(d.email);
+      else if (d.url) parts.push(d.url);
+      else if (d.domain) parts.push(d.domain);
+      else if (d.ip) parts.push(d.ip);
+      else if (d.breachName) parts.push(d.breachName);
+      else if (d.platform) parts.push(d.platform);
+      else if (d.description) parts.push(d.description.substring(0, 50));
+      else parts.push(JSON.stringify(d).substring(0, 40));
+      return parts.join('::');
+    }
+
+    function getItemDisplayTitle(item) {
+      var d = item.data || {};
+      return d.title || d.description || d.breachName || d.email || d.url ||
+        d.domain || d.ip || d.platform || d.username || d.path ||
+        d.hash || d.name || item.type || 'Unknown';
+    }
+
+    // Vulnerability results
+    var VULN_TYPES = [
+      'nuclei_finding', 'nikto_finding', 'zap_alert', 'zap_finding', 'sql_injection_found',
+      'port_scan', 'cve_findings', 'cve_summary', 'kev_alert', 'shodancvedb_cve',
+      'missing_security_header', 'exposed_sensitive_file', 'admin_panel_found',
+      'nuclei_vuln', 'sqlmap_vuln', 'subdomain_takeover', 'ai_vulnerability',
+      'vulnerabilities', 'ssl_issue', 'security_header_issue', 'misconfig',
+    ];
+
+    // NON_VULN_TYPES — initialized lazily after BREACH_TYPES and IDENTITY_TYPES are defined below
+    var NON_VULN_TYPES = null;
+
+    function getNonVulnTypes() {
+      if (!NON_VULN_TYPES) {
+        NON_VULN_TYPES = BREACH_TYPES.concat(IDENTITY_TYPES).concat([
+          'comb_credential', 'comb_summary', 'combo_list', 'proxynova_result',
+          'discovered_email', 'predicted_email', 'email_presence', 'social_profile',
+          'username_match', 'whois_record', 'whois_info', 'dns_record', 'dns_records',
+          'technology_stack', 'tech_detection', 'subdomain', 'subdomain_enum',
+          'cert_transparency', 'waf_detection', 'cloud_asset', 'geolocation',
+          'timeline_event', 'correlation', 'ai_summary', 'threat_score', 'ioc_extract',
+          'mitre_mapping', 'threat_profile', 'entity_graph',
+        ]);
+      }
+      return NON_VULN_TYPES;
+    }
+
+    function getVulnResults() {
+      return getResults().filter(function(r) {
+        if (getNonVulnTypes().indexOf(r.type) !== -1) return false;
+        return VULN_TYPES.indexOf(r.type) !== -1 || (r.data && r.data.severity && ['CRITICAL','HIGH','MEDIUM'].indexOf((r.data.severity || '').toUpperCase()) !== -1);
+      });
+    }
+
+    function getFilteredVulnResults(sec) {
+      var c = sec.config;
+      return getVulnResults().filter(function(r) {
+        var sev = ((r.data && r.data.severity) || 'INFO').toUpperCase();
+        if (!c.severityFilters[sev]) return false;
+        var conf = (r.confidence || 0) * 100;
+        if (conf < c.confidenceThreshold) return false;
+        return true;
+      });
+    }
+
+    function getFilteredVulnResultsDefault(mode) {
+      var filters = mode === 'critical'
+        ? { CRITICAL: true, HIGH: true, MEDIUM: false, LOW: false, INFO: false }
+        : { CRITICAL: true, HIGH: true, MEDIUM: true, LOW: false, INFO: false };
+      return getVulnResults().filter(function(r) {
+        var sev = ((r.data && r.data.severity) || 'INFO').toUpperCase();
+        return !!filters[sev];
+      });
+    }
+
+    // Breach / Threat Intel results
+    var BREACH_TYPES = [
+      'confirmed_breach', 'breach_mention', 'breach_source_hit', 'hibp_breaches',
+      'dehashed_result', 'dehashed_found', 'leakcheck_result', 'credential_leak',
+      'dark_web_mention', 'dark_web_hit', 'telegram_mention', 'paste_found',
+      'code_exposure', 'urlhaus_host', 'threatfox_iocs', 'threatfeed_hit',
+      'threat_feed_match', 'ransomware_mention',
+      'claude_breach_intel', 'claude_related_leak', 'claude_leak_risk',
+      'claude_download_intel', 'claude_leak_intel',
+      'comb_credential', 'comb_summary', 'combo_list', 'proxynova_result',
+    ];
+
+    function getBreachResults() {
+      return getResults().filter(function(r) { return BREACH_TYPES.indexOf(r.type) !== -1; });
+    }
+
+    function getThreatIntelBySubsection(subsection) {
+      var results = getResults();
+      switch (subsection) {
+        case 'breaches':
+          return results.filter(function(r) { return ['confirmed_breach','breach_mention','breach_source_hit','hibp_breaches','claude_breach_intel','claude_related_leak','claude_leak_risk'].indexOf(r.type) !== -1; });
+        case 'credentials':
+          return results.filter(function(r) { return ['dehashed_result','dehashed_found','leakcheck_result','credential_leak','claude_download_intel','claude_leak_intel'].indexOf(r.type) !== -1; });
+        case 'darkweb':
+          return results.filter(function(r) { return ['dark_web_mention','dark_web_hit','telegram_mention','ransomware_mention'].indexOf(r.type) !== -1; });
+        case 'pastes':
+          return results.filter(function(r) { return ['paste_found','code_exposure'].indexOf(r.type) !== -1; });
+        case 'threatfeeds':
+          return results.filter(function(r) { return ['urlhaus_host','threatfox_iocs','threatfeed_hit','threat_feed_match'].indexOf(r.type) !== -1; });
+        default: return [];
+      }
+    }
+
+    // Attack Surface results
+    var ATTACK_SURFACE_TYPES = [
+      'subdomain_enum', 'subdomain', 'cert_transparency', 'dns_records', 'dns_record',
+      'dns_resolution', 'dns_bruteforce', 'host_scan', 'exposed_host',
+      'port_scan', 'nmap_result', 'tech_detection', 'technology_stack',
+      'ssl_analysis', 'ssl_certificate', 'ssl_issue', 'waf_detection', 'waf_result',
+      'cloud_enum', 'cloud_asset', 'security_headers', 'dns_security_summary',
+      'internetdb_scan', 'censys_exposure', 'certificates', 'cert_summary',
+      'interesting_subdomains', 'subdomain_bruteforce', 'geolocation', 'asn_summary', 'bgp_info',
+    ];
+
+    function getAttackSurfaceResults() {
+      return getResults().filter(function(r) { return ATTACK_SURFACE_TYPES.indexOf(r.type) !== -1; });
+    }
+
+    function getAttackSurfaceBySubsection(subsection) {
+      var results = getResults();
+      switch (subsection) {
+        case 'subdomains':
+          return results.filter(function(r) { return ['subdomain','subdomain_enum','cert_transparency','subdomain_bruteforce','cert_summary','interesting_subdomains'].indexOf(r.type) !== -1; });
+        case 'dns':
+          return results.filter(function(r) { return ['dns_record','dns_records','dns_resolution','dns_bruteforce','dns_security_summary'].indexOf(r.type) !== -1; });
+        case 'ports':
+          return results.filter(function(r) { return ['host_scan','exposed_host','port_scan','nmap_result','internetdb_scan'].indexOf(r.type) !== -1; });
+        case 'technologies':
+          return results.filter(function(r) { return ['technology_stack','tech_detection','security_headers'].indexOf(r.type) !== -1; });
+        case 'ssl':
+          return results.filter(function(r) { return ['ssl_certificate','ssl_analysis','ssl_issue','certificates'].indexOf(r.type) !== -1; });
+        case 'waf':
+          return results.filter(function(r) { return ['waf_detection','waf_result'].indexOf(r.type) !== -1; });
+        case 'cloud':
+          return results.filter(function(r) { return ['cloud_asset','cloud_enum','censys_exposure','geolocation','asn_summary','bgp_info'].indexOf(r.type) !== -1; });
+        default: return [];
+      }
+    }
+
+    // Digital Identity results
+    var IDENTITY_TYPES = [
+      'social_profile', 'username_match', 'email_social_hit', 'phone_social_hit',
+      'discovered_email', 'predicted_email', 'email_presence', 'gravatar_profile',
+      'linked_account', 'enumeration_summary', 'behavioral_profile', 'employee_profile',
+      'linkedin_profile', 'company_page', 'employee_summary', 'github_exposure',
+      'github_deep_summary', 'wayback_exposure',
+    ];
+
+    function getDigitalIdentityResults() {
+      return getResults().filter(function(r) { return IDENTITY_TYPES.indexOf(r.type) !== -1; });
+    }
+
+    function getIdentityBySubsection(subsection) {
+      var results = getResults();
+      switch (subsection) {
+        case 'social':
+          return results.filter(function(r) { return ['social_profile','username_match','gravatar_profile','linked_account','behavioral_profile','employee_profile','linkedin_profile','company_page'].indexOf(r.type) !== -1; });
+        case 'emails':
+          return results.filter(function(r) { return ['discovered_email','predicted_email','email_presence','email_social_hit'].indexOf(r.type) !== -1; });
+        case 'usernames':
+          return results.filter(function(r) { return ['username_match','enumeration_summary','github_exposure','github_deep_summary'].indexOf(r.type) !== -1; });
+        case 'phones':
+          return results.filter(function(r) { return ['phone_social_hit'].indexOf(r.type) !== -1; });
+        default: return [];
+      }
+    }
+
+    // Enumeration results
+    var ENUM_TYPES = [
+      'subdomain_bruteforce', 'directory_bruteforce', 'endpoint_bruteforce',
+      'api_bruteforce', 'backup_bruteforce', 'file_bruteforce', 'vhost_bruteforce',
+      'bruteforce_summary', 'hidden_route',
+    ];
+
+    function getEnumerationResults() {
+      return getResults().filter(function(r) { return ENUM_TYPES.indexOf(r.type) !== -1 || r.source === 'BruteForce'; });
+    }
+
+    // IOC items
+    function getIOCItems() {
+      var session = state.sessionData;
+      if (!session) return [];
+
+      if (session.iocs) {
+        var items = [];
+        var iocs = session.iocs;
+        if (iocs.ips) iocs.ips.forEach(function(ip) { items.push({ type: 'ip', value: ip, data: { ip: ip }, source: 'IOC' }); });
+        if (iocs.domains) iocs.domains.forEach(function(d) { items.push({ type: 'domain', value: d, data: { domain: d }, source: 'IOC' }); });
+        if (iocs.urls) iocs.urls.forEach(function(u) { items.push({ type: 'url', value: u, data: { url: u }, source: 'IOC' }); });
+        if (iocs.hashes) iocs.hashes.forEach(function(h) { items.push({ type: 'hash', value: h, data: { hash: h }, source: 'IOC' }); });
+        if (iocs.emails) iocs.emails.forEach(function(e) { items.push({ type: 'email', value: e, data: { email: e }, source: 'IOC' }); });
+        return items;
+      }
+
+      var items2 = [];
+      var seen = {};
+      getResults().forEach(function(r) {
+        var d = r.data || {};
+        if (d.ip && !seen[d.ip]) { seen[d.ip] = true; items2.push({ type: 'ip', value: d.ip, data: d, source: r.source }); }
+        if (d.domain && !seen[d.domain]) { seen[d.domain] = true; items2.push({ type: 'domain', value: d.domain, data: d, source: r.source }); }
+        if (d.url && !seen[d.url]) { seen[d.url] = true; items2.push({ type: 'url', value: d.url, data: d, source: r.source }); }
+        if (d.hash && !seen[d.hash]) { seen[d.hash] = true; items2.push({ type: 'hash', value: d.hash, data: d, source: r.source }); }
+        if (d.email && !seen[d.email]) { seen[d.email] = true; items2.push({ type: 'email', value: d.email, data: d, source: r.source }); }
+      });
+      return items2;
+    }
+
+    // MITRE mapping
+    function getMitreItems() {
+      var session = state.sessionData;
+      if (!session) return [];
+      if (session.mitre && session.mitre.techniques) return session.mitre.techniques;
+      if (session.mitre && session.mitre.tactics) {
+        var items = [];
+        var tactics = session.mitre.tactics;
+        for (var tactic in tactics) {
+          if (!tactics.hasOwnProperty(tactic)) continue;
+          var techniques = Array.isArray(tactics[tactic]) ? tactics[tactic] : [];
+          techniques.forEach(function(t) {
+            items.push({ tactic: tactic, technique: t.technique || t.name || t, id: t.id || '', data: t });
+          });
+        }
+        return items;
+      }
+      return [];
+    }
+
+    // Timeline
+    function getTimelineItems() {
+      var session = state.sessionData;
+      if (!session) return [];
+      if (session.timeline && session.timeline.events) return session.timeline.events;
+      if (Array.isArray(session.timeline)) return session.timeline;
+      return [];
+    }
+
+    // AI Summary extraction
+    function extractAISummary() {
+      var session = state.sessionData;
+      if (!session) return '';
+      var aiResults = (session.results || []).filter(function(r) {
+        return r.type === 'ai_correlation_insight' || r.type === 'ai_analysis' || r.type === 'ai_summary';
+      });
+      if (aiResults.length > 0) {
+        return aiResults.map(function(r) { return (r.data && (r.data.summary || r.data.insight)) || ''; }).filter(Boolean).join('\n\n');
+      }
+      if (session.aiSummary) return session.aiSummary;
+      if (session.ai_summary) return session.ai_summary;
+      return '';
+    }
+
+    // Recommendations extraction
+    function extractRecommendations() {
+      var session = state.sessionData;
+      if (!session) return '';
+      var recs = (session.threatScore && session.threatScore.recommendations) ? session.threatScore.recommendations : [];
+      if (recs.length > 0) {
+        return recs.map(function(r, i) {
+          return (i + 1) + '. ' + (typeof r === 'string' ? r : (r.text || r.description || JSON.stringify(r)));
+        }).join('\n');
+      }
+      return '';
+    }
+
+    // =========================================================================
+    // TEMPLATE MANAGEMENT
+    // =========================================================================
+    function populateTemplateSelect() {
+      if (!dom.templateSelect) return;
+      var html = '<option value="">-- Select Template --</option>';
+      html += '<optgroup label="Built-in Templates">';
+      DEFAULT_TEMPLATES.forEach(function(t) {
+        html += '<option value="builtin:' + t.name + '">' + t.name + '</option>';
+      });
+      html += '</optgroup>';
+
+      if (state.templates.length > 0) {
+        html += '<optgroup label="Saved Templates">';
+        state.templates.forEach(function(t) {
+          var name = typeof t === 'string' ? t : t.name;
+          html += '<option value="saved:' + escapeAttr(name) + '">' + escapeHtml(name) + '</option>';
+        });
+        html += '</optgroup>';
+      }
+
+      dom.templateSelect.innerHTML = html;
+    }
+
+    function loadTemplate(template) {
+      state.canvasSections = [];
+      instanceCounter = 0;
+
+      var sectionIds = template.sections || [];
+      sectionIds.forEach(function(secId) {
+        var typeId = typeof secId === 'string' ? secId : secId.typeId;
+        var secType = SECTION_MAP[typeId];
+        if (!secType) return;
+
+        var instanceId = generateInstanceId(typeId);
+        var config = (typeof secId === 'object' && secId.config)
+          ? Object.assign({}, getDefaultConfig(typeId), secId.config)
+          : getDefaultConfig(typeId);
+
+        state.canvasSections.push({
+          id: typeId, typeId: typeId, instanceId: instanceId,
+          config: config,
+          selectedItems: (typeof secId === 'object' && secId.selectedItems) || null,
+        });
+      });
+
+      state.selectedSection = null;
+      renderCanvas();
+      renderPalette();
+      closePropertiesPanel();
+    }
+
+    async function saveTemplate(name) {
+      if (!name || !name.trim()) return;
+      name = name.trim();
+
+      var templateData = {
+        name: name,
+        sections: state.canvasSections.map(function(s) {
+          return { typeId: s.typeId, config: s.config, selectedItems: s.selectedItems };
+        }),
+      };
+
+      try {
+        var res = await fetch('/api/report-builder/templates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(templateData),
+        });
+
+        if (res.ok) {
+          var existing = state.templates.findIndex(function(t) { return (t.name || t) === name; });
+          if (existing >= 0) {
+            state.templates[existing] = templateData;
+          } else {
+            state.templates.push(templateData);
+          }
+          populateTemplateSelect();
+          showToast('Template saved successfully');
+        } else {
+          showToast('Failed to save template', 'error');
+        }
+      } catch (err) {
+        console.error('Save template failed:', err);
+        showToast('Failed to save template: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // EXPORT (DOCX GENERATION)
+    // =========================================================================
+    async function exportReport() {
+      if (state.canvasSections.length === 0) {
+        showToast('Add sections to the canvas before exporting', 'error');
+        return;
+      }
+
+      var coverSection = state.canvasSections.find(function(s) { return s.typeId === 'cover'; });
+      var coverConfig = coverSection ? coverSection.config : {};
+
+      var payload = {
+        sessionId: state.sessionId,
+        sections: state.canvasSections.map(function(s) {
+          return { typeId: s.typeId, config: s.config, selectedItems: s.config.selectedIds || null };
+        }),
+        branding: {
+          logo: state.uploadedImages['cover_logo'] || coverConfig.logo || null,
+          companyName: coverConfig.companyName || '',
+        },
+        editedResults: state.editedResults,
+      };
+
+      showExportOverlay(true);
+      updateExportStatus('Generating report...');
+
+      try {
+        var res = await fetch('/api/report-builder/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          var errData = {};
+          try { errData = await res.json(); } catch (e) {}
+          throw new Error(errData.error || 'Server returned ' + res.status);
+        }
+
+        updateExportStatus('Downloading...');
+
+        var blob = await res.blob();
+        var filename = ('OSINT_Report_' + (state.sessionData ? state.sessionData.query : 'report') + '_' + Date.now() + '.docx')
+          .replace(/[^a-zA-Z0-9._-]/g, '_');
+
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        updateExportStatus('Report downloaded successfully!');
+        setTimeout(function() { showExportOverlay(false); }, 2000);
+      } catch (err) {
+        console.error('Export failed:', err);
+        updateExportStatus('Export failed: ' + err.message);
+        setTimeout(function() { showExportOverlay(false); }, 4000);
+      }
+    }
+
+    function showExportOverlay(show) {
+      if (dom.exportOverlay) {
+        dom.exportOverlay.classList.toggle('visible', show);
+      }
+    }
+
+    function updateExportStatus(message) {
+      if (dom.exportStatus) dom.exportStatus.textContent = message;
+    }
+
+    // =========================================================================
+    // AUTO-SAVE / RESTORE
+    // =========================================================================
+    function getStorageKey() {
+      return 'rb_autosave_' + state.sessionId;
+    }
+
+    function startAutoSave() {
+      if (autoSaveTimer) clearInterval(autoSaveTimer);
+      autoSaveTimer = setInterval(function() {
+        try {
+          var data = {
+            canvasSections: state.canvasSections,
+            uploadedImages: state.uploadedImages,
+            editedResults: state.editedResults,
+            timestamp: Date.now(),
+          };
+          localStorage.setItem(getStorageKey(), JSON.stringify(data));
+        } catch (e) { /* localStorage might be full */ }
+      }, 10000);
+    }
+
+    function restoreAutoSave() {
+      try {
+        var saved = localStorage.getItem(getStorageKey());
+        if (!saved) return;
+
+        var data = JSON.parse(saved);
+        if (Date.now() - data.timestamp > 86400000) {
+          localStorage.removeItem(getStorageKey());
+          return;
+        }
+
+        if (data.canvasSections && data.canvasSections.length > 0) {
+          state.canvasSections = data.canvasSections;
+          state.uploadedImages = data.uploadedImages || {};
+          state.editedResults = data.editedResults || {};
+          instanceCounter = data.canvasSections.reduce(function(max, s) {
+            var parts = s.instanceId.split('_');
+            var num = parseInt(parts[parts.length - 1]) || 0;
+            return Math.max(max, num);
+          }, 0);
+          renderCanvas();
+          renderPalette();
+          showToast('Previous session restored', 'info');
+        }
+      } catch (e) { /* corrupt data, ignore */ }
+    }
+
+    // =========================================================================
+    // GLOBAL EVENT BINDINGS
+    // =========================================================================
+    function bindEvents() {
+      // Palette clicks (add section)
+      if (dom.palette) {
+        dom.palette.addEventListener('click', function(e) {
+          var addBtn = e.target.closest('.rb-palette-add');
+          if (addBtn) {
+            e.stopPropagation();
+            addSection(addBtn.dataset.sectionType);
+            return;
+          }
+          var item = e.target.closest('.rb-palette-item');
+          if (!item || item.classList.contains('rb-palette-item-dimmed')) return;
+          addSection(item.dataset.typeId);
+        });
+      }
+
+      // Sidebar search filter
+      if (dom.sectionSearch) {
+        dom.sectionSearch.addEventListener('input', function() {
+          var query = dom.sectionSearch.value.toLowerCase().trim();
+          var items = dom.palette.querySelectorAll('.rb-palette-item');
+          items.forEach(function(item) {
+            var name = item.querySelector('.rb-palette-name');
+            var desc = item.querySelector('.rb-palette-desc');
+            var text = ((name ? name.textContent : '') + ' ' + (desc ? desc.textContent : '')).toLowerCase();
+            if (!query || text.indexOf(query) !== -1) {
+              item.classList.remove('rb-palette-item-hidden');
+            } else {
+              item.classList.add('rb-palette-item-hidden');
+            }
+          });
+          // Hide empty category headers
+          var groups = dom.palette.querySelectorAll('.rb-palette-group');
+          groups.forEach(function(group) {
+            var visibleItems = group.querySelectorAll('.rb-palette-item:not(.rb-palette-item-hidden)');
+            group.style.display = visibleItems.length === 0 ? 'none' : '';
+          });
+        });
+      }
+
+      // Template select
+      if (dom.templateSelect) {
+        dom.templateSelect.addEventListener('change', function() {
+          var val = dom.templateSelect.value;
+          if (!val) return;
+
+          if (val.indexOf('builtin:') === 0) {
+            var name = val.substring(8);
+            var tmpl = DEFAULT_TEMPLATES.find(function(t) { return t.name === name; });
+            if (tmpl) {
+              loadTemplate(tmpl);
+              state.currentTemplate = name;
+            }
+          } else if (val.indexOf('saved:') === 0) {
+            var sname = val.substring(6);
+            var stmpl = state.templates.find(function(t) { return (t.name || t) === sname; });
+            if (stmpl && stmpl.sections) {
+              loadTemplate(stmpl);
+              state.currentTemplate = sname;
+            }
+          }
+        });
+      }
+
+      // Save template
+      if (dom.saveTemplateBtn) {
+        dom.saveTemplateBtn.addEventListener('click', function() {
+          var name = prompt('Enter template name:');
+          if (name) saveTemplate(name);
+        });
+      }
+
+      // Export
+      if (dom.exportDocxBtn) {
+        dom.exportDocxBtn.addEventListener('click', exportReport);
+      }
+
+      // Preview
+      if (dom.previewBtn) {
+        dom.previewBtn.addEventListener('click', openPreview);
+      }
+      if (dom.previewCloseBtn) {
+        dom.previewCloseBtn.addEventListener('click', closePreview);
+      }
+      if (dom.previewExportBtn) {
+        dom.previewExportBtn.addEventListener('click', function() {
+          closePreview();
+          exportReport();
+        });
+      }
+      var previewPrintBtn = document.getElementById('previewPrintBtn');
+      if (previewPrintBtn) {
+        previewPrintBtn.addEventListener('click', function() {
+          window.print();
+        });
+      }
+
+      // Properties close button
+      if (dom.propsCloseBtn) {
+        dom.propsCloseBtn.addEventListener('click', function() {
+          deselectSection();
+        });
+      }
+
+      // Click on empty canvas area to deselect
+      if (dom.canvas) {
+        dom.canvas.addEventListener('click', function(e) {
+          if (e.target === dom.canvas || e.target.classList.contains('rb-canvas-empty')) {
+            deselectSection();
+          }
+        });
+      }
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', function(e) {
+        if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedSection) {
+          if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+          removeSection(state.selectedSection);
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+          e.preventDefault();
+          exportReport();
+        }
+
+        if (e.key === 'Escape') {
+          if (dom.previewOverlay && dom.previewOverlay.classList.contains('visible')) {
+            closePreview();
+          } else if (state.selectedSection) {
+            deselectSection();
+          }
+        }
+      });
+
+      // Cleanup on unload
+      window.addEventListener('beforeunload', function() {
+        if (autoSaveTimer) clearInterval(autoSaveTimer);
+        try {
+          var data = {
+            canvasSections: state.canvasSections,
+            uploadedImages: state.uploadedImages,
+            editedResults: state.editedResults,
+            timestamp: Date.now(),
+          };
+          localStorage.setItem(getStorageKey(), JSON.stringify(data));
+        } catch (e) { /* ignore */ }
+      });
+    }
+
+    // =========================================================================
+    // UTILITIES
+    // =========================================================================
+    function escapeHtml(str) {
+      if (!str) return '';
+      var div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function escapeAttr(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function truncate(str, max) {
+      if (!str) return '';
+      return str.length > max ? str.substring(0, max) + '...' : str;
+    }
+
+    function showToast(message, type) {
+      type = type || 'success';
+      var existing = document.querySelector('.rb-toast');
+      if (existing) existing.remove();
+
+      var toast = document.createElement('div');
+      toast.className = 'rb-toast rb-toast-' + type;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+
+      requestAnimationFrame(function() { toast.classList.add('rb-toast-visible'); });
+      setTimeout(function() {
+        toast.classList.remove('rb-toast-visible');
+        setTimeout(function() { toast.remove(); }, 300);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // DOCX PREVIEW
+    // =========================================================================
+    function openPreview() {
+      if (state.canvasSections.length === 0) {
+        showToast('Add sections to the canvas before previewing', 'error');
+        return;
+      }
+      dom.previewOverlay.classList.add('visible');
+      renderPreview();
+    }
+
+    function closePreview() {
+      dom.previewOverlay.classList.remove('visible');
+    }
+
+    function renderPreview() {
+      if (!dom.previewDocument) return;
+      var html = '';
+      state.canvasSections.forEach(function(sec, idx) {
+        html += '<div class="preview-section-wrap" data-section-idx="' + idx + '" data-section-id="' + sec.id + '">';
+        html += '<div class="preview-section-actions">';
+        if (idx > 0) html += '<button class="psa-move" data-dir="up" title="Move up">&uarr;</button>';
+        if (idx < state.canvasSections.length - 1) html += '<button class="psa-move" data-dir="down" title="Move down">&darr;</button>';
+        html += '<button class="psa-delete" title="Remove section">&times; Delete</button>';
+        html += '</div>';
+        html += renderPreviewSection(sec);
+        html += '</div>';
+        // Add section insertion bar between sections
+        html += '<div class="preview-add-section-bar" data-insert-after="' + idx + '">+ Add Section Here</div>';
+      });
+      if (state.canvasSections.length === 0) {
+        html += '<div class="preview-add-section-bar" data-insert-after="-1" style="padding:40px;font-size:14px;">+ Add Your First Section</div>';
+      }
+      dom.previewDocument.innerHTML = html;
+      bindPreviewEditing();
+    }
+
+    function bindPreviewEditing() {
+      // Section delete buttons
+      dom.previewDocument.querySelectorAll('.psa-delete').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          var wrap = btn.closest('.preview-section-wrap');
+          var idx = parseInt(wrap.dataset.sectionIdx);
+          if (confirm('Remove "' + (state.canvasSections[idx].typeId || 'section') + '" from the report?')) {
+            state.canvasSections.splice(idx, 1);
+            renderPreview();
+            renderCanvas();
+          }
+        });
+      });
+      // Section move buttons
+      dom.previewDocument.querySelectorAll('.psa-move').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          var wrap = btn.closest('.preview-section-wrap');
+          var idx = parseInt(wrap.dataset.sectionIdx);
+          var dir = btn.dataset.dir;
+          var swap = dir === 'up' ? idx - 1 : idx + 1;
+          if (swap >= 0 && swap < state.canvasSections.length) {
+            var tmp = state.canvasSections[idx];
+            state.canvasSections[idx] = state.canvasSections[swap];
+            state.canvasSections[swap] = tmp;
+            renderPreview();
+            renderCanvas();
+          }
+        });
+      });
+      // Add section bars
+      dom.previewDocument.querySelectorAll('.preview-add-section-bar').forEach(function(bar) {
+        bar.addEventListener('click', function(e) {
+          e.stopPropagation();
+          // Toggle add menu
+          var existing = bar.querySelector('.preview-add-menu');
+          if (existing) { existing.remove(); return; }
+          // Close all other menus
+          dom.previewDocument.querySelectorAll('.preview-add-menu').forEach(function(m) { m.remove(); });
+          var menu = document.createElement('div');
+          menu.className = 'preview-add-menu';
+          var types = [
+            { id: 'custom_text', label: 'Custom Text Section' },
+            { id: 'executive_summary', label: 'Executive Summary' },
+            { id: 'methodology', label: 'Methodology' },
+            { id: 'recommendations', label: 'Recommendations' },
+            { id: 'critical_findings', label: 'Critical Findings' },
+            { id: 'vulnerabilities', label: 'Vulnerabilities' },
+            { id: 'attack_surface', label: 'Attack Surface' },
+            { id: 'threat_intel', label: 'Threat Intelligence' },
+            { id: 'digital_identity', label: 'Digital Identity' },
+            { id: 'enumeration', label: 'Enumeration' },
+            { id: 'ioc_table', label: 'IOC Table' },
+            { id: 'mitre_mapping', label: 'MITRE Mapping' },
+            { id: 'timeline', label: 'Timeline' },
+          ];
+          types.forEach(function(t) {
+            var item = document.createElement('div');
+            item.className = 'preview-add-menu-item';
+            item.textContent = t.label;
+            item.addEventListener('click', function(ev) {
+              ev.stopPropagation();
+              var afterIdx = parseInt(bar.dataset.insertAfter);
+              var secType = SECTION_MAP[t.id];
+              if (!secType) return;
+              var instanceId = generateInstanceId(t.id);
+              var newSec = { id: t.id, typeId: t.id, instanceId: instanceId, config: getDefaultConfig(t.id), selectedItems: null };
+              state.canvasSections.splice(afterIdx + 1, 0, newSec);
+              renderPreview();
+              renderCanvas();
+              renderPalette();
+            });
+            menu.appendChild(item);
+          });
+          bar.style.position = 'relative';
+          bar.appendChild(menu);
+          // Close on outside click
+          setTimeout(function() {
+            document.addEventListener('click', function closeMenu() {
+              menu.remove();
+              document.removeEventListener('click', closeMenu);
+            }, { once: true });
+          }, 10);
+        });
+      });
+      // Editable text cells: make text sections contentEditable
+      dom.previewDocument.querySelectorAll('.preview-section p, .preview-section td').forEach(function(el) {
+        if (el.closest('.preview-section-actions') || el.closest('.preview-add-section-bar')) return;
+        el.classList.add('preview-editable');
+        el.setAttribute('contenteditable', 'true');
+        el.setAttribute('spellcheck', 'false');
+      });
+      // Row delete buttons for table rows
+      dom.previewDocument.querySelectorAll('.preview-table tbody tr').forEach(function(tr) {
+        tr.style.position = 'relative';
+        var del = document.createElement('button');
+        del.className = 'preview-row-delete';
+        del.innerHTML = '&times;';
+        del.title = 'Remove row';
+        del.addEventListener('click', function(e) {
+          e.stopPropagation();
+          tr.style.transition = 'opacity 0.2s, max-height 0.3s';
+          tr.style.opacity = '0';
+          setTimeout(function() { tr.remove(); }, 200);
+        });
+        tr.querySelector('td:last-child')?.appendChild(del);
+      });
+    }
+
+    function renderPreviewSection(sec) {
+      switch (sec.typeId) {
+        case 'cover': return renderPreviewCover(sec);
+        case 'executive_summary': return renderPreviewTextSection('Executive Summary', sec.config.content);
+        case 'methodology': return renderPreviewTextSection('Methodology', sec.config.content);
+        case 'critical_findings': return renderPreviewVulns(sec, 'Critical Findings');
+        case 'vulnerabilities': return renderPreviewVulns(sec, 'Vulnerabilities');
+        case 'attack_surface': return renderPreviewAttackSurface(sec);
+        case 'threat_intel': return renderPreviewThreatIntel(sec);
+        case 'digital_identity': return renderPreviewIdentity(sec);
+        case 'enumeration': return renderPreviewEnumeration(sec);
+        case 'ioc_table': return renderPreviewIOC(sec);
+        case 'mitre_mapping': return renderPreviewMitre(sec);
+        case 'timeline': return renderPreviewTimeline(sec);
+        case 'recommendations': return renderPreviewTextSection('Recommendations', sec.config.content);
+        case 'closing': return renderPreviewClosing(sec);
+        case 'custom_text': return renderPreviewTextSection(sec.config.title || 'Custom Section', sec.config.content);
+        case 'custom_image': return renderPreviewImage(sec);
+        default: return '';
+      }
+    }
+
+    function renderPreviewCover(sec) {
+      var c = sec.config;
+      var html = '<div class="preview-cover">';
+      if (c.logo) html += '<img src="' + c.logo + '" class="preview-cover-logo" alt="Logo" />';
+      html += '<h1>' + escapeHtml(c.title || 'OSINT Report') + '</h1>';
+      html += '<h2>' + escapeHtml(c.subtitle || '') + '</h2>';
+      html += '<div class="preview-cover-meta">';
+      if (c.date) html += '<span>Date: ' + escapeHtml(c.date) + '</span>';
+      if (c.analyst) html += '<span>Analyst: ' + escapeHtml(c.analyst) + '</span>';
+      if (c.companyName) html += '<span>' + escapeHtml(c.companyName) + '</span>';
+      html += '</div></div>';
+      return html;
+    }
+
+    function renderPreviewTextSection(title, content) {
+      var html = '<div class="preview-section">';
+      html += '<h2>' + escapeHtml(title) + '</h2>';
+      if (content) {
+        var rendered = escapeHtml(content)
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/_(.*?)_/g, '<em>$1</em>')
+          .replace(/^## (.+)$/gm, '</p><h3>$1</h3><p>')
+          .replace(/^- (.+)$/gm, '<br/>&bull; $1');
+        html += '<p>' + rendered + '</p>';
+      } else {
+        html += '<p style="color:#999;font-style:italic;">No content configured.</p>';
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function previewSevBadge(sev) {
+      sev = (sev || 'INFO').toUpperCase();
+      return '<span class="preview-sev preview-sev-' + sev.toLowerCase() + '">' + sev + '</span>';
+    }
+
+    function renderPreviewVulns(sec, title) {
+      var items = getFilteredVulnResults(sec);
+      var c = sec.config;
+      // Filter by selectedIds
+      if (c.selectedIds) {
+        items = items.filter(function(item) { return c.selectedIds.indexOf(getResultId(item)) !== -1; });
+      }
+      var html = '<div class="preview-section">';
+      html += '<h2>' + escapeHtml(title) + '</h2>';
+      if (items.length === 0) {
+        html += '<p style="color:#999;">No matching findings.</p>';
+      } else {
+        html += '<table class="preview-table"><thead><tr>';
+        html += '<th>Severity</th><th>Title</th><th>Description</th><th>Source</th><th>Confidence</th>';
+        html += '</tr></thead><tbody>';
+        items.forEach(function(item) {
+          var merged = getMergedResultData(item);
+          html += '<tr>';
+          html += '<td>' + previewSevBadge(merged.severity) + '</td>';
+          html += '<td>' + escapeHtml(merged.title) + '</td>';
+          html += '<td>' + escapeHtml(truncate(merged.description, 200)) + '</td>';
+          html += '<td>' + escapeHtml(merged.source) + '</td>';
+          html += '<td>' + Math.round(merged.confidence * 100) + '%</td>';
+          html += '</tr>';
+        });
+        html += '</tbody></table>';
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function renderPreviewAttackSurface(sec) {
+      var c = sec.config;
+      var html = '<div class="preview-section">';
+      html += '<h2>Attack Surface</h2>';
+
+      if (c.subsections.subdomains) {
+        var subs = getAttackSurfaceBySubsection('subdomains');
+        if (c.selectedIds) subs = subs.filter(function(r) { return c.selectedIds.indexOf(getResultId(r)) !== -1; });
+        if (subs.length) {
+          html += '<h3>Subdomains (' + subs.length + ')</h3>';
+          html += '<table class="preview-table"><thead><tr><th>Domain</th><th>IP</th><th>Source</th></tr></thead><tbody>';
+          subs.forEach(function(r) {
+            var d = r.data || {};
+            var edits = state.editedResults[getResultId(r)] || {};
+            html += '<tr><td>' + escapeHtml(edits.title || d.domain || d.title || '') + '</td>';
+            html += '<td>' + escapeHtml(d.ip || '') + '</td>';
+            html += '<td>' + escapeHtml(r.source || '') + '</td></tr>';
+          });
+          html += '</tbody></table>';
+        }
+      }
+
+      if (c.subsections.ports) {
+        var ports = getAttackSurfaceBySubsection('ports');
+        if (c.selectedIds) ports = ports.filter(function(r) { return c.selectedIds.indexOf(getResultId(r)) !== -1; });
+        if (ports.length) {
+          html += '<h3>Ports (' + ports.length + ')</h3>';
+          html += '<table class="preview-table"><thead><tr><th>IP</th><th>Port</th><th>Service</th><th>Severity</th></tr></thead><tbody>';
+          ports.forEach(function(r) {
+            var d = r.data || {};
+            var edits = state.editedResults[getResultId(r)] || {};
+            html += '<tr><td>' + escapeHtml(d.ip || '') + '</td>';
+            html += '<td>' + escapeHtml(String(d.port || '')) + '</td>';
+            html += '<td>' + escapeHtml(d.service || '') + '</td>';
+            html += '<td>' + previewSevBadge(edits.severity || d.severity || 'INFO') + '</td></tr>';
+          });
+          html += '</tbody></table>';
+        }
+      }
+
+      if (c.subsections.technologies) {
+        var techs = getAttackSurfaceBySubsection('technologies');
+        if (c.selectedIds) techs = techs.filter(function(r) { return c.selectedIds.indexOf(getResultId(r)) !== -1; });
+        if (techs.length) {
+          html += '<h3>Technologies (' + techs.length + ')</h3>';
+          html += '<table class="preview-table"><thead><tr><th>Technology</th><th>Domain</th><th>Source</th></tr></thead><tbody>';
+          techs.forEach(function(r) {
+            var d = r.data || {};
+            var edits = state.editedResults[getResultId(r)] || {};
+            html += '<tr><td>' + escapeHtml(edits.title || d.technology || d.title || '') + '</td>';
+            html += '<td>' + escapeHtml(d.domain || '') + '</td>';
+            html += '<td>' + escapeHtml(r.source || '') + '</td></tr>';
+          });
+          html += '</tbody></table>';
+        }
+      }
+
+      if (c.subsections.dns) {
+        var dns = getAttackSurfaceBySubsection('dns');
+        if (c.selectedIds) dns = dns.filter(function(r) { return c.selectedIds.indexOf(getResultId(r)) !== -1; });
+        if (dns.length) {
+          html += '<h3>DNS Records (' + dns.length + ')</h3>';
+          html += '<table class="preview-table"><thead><tr><th>Domain</th><th>Type</th><th>Value</th></tr></thead><tbody>';
+          dns.forEach(function(r) {
+            var d = r.data || {};
+            html += '<tr><td>' + escapeHtml(d.domain || '') + '</td>';
+            html += '<td>' + escapeHtml(d.type || '') + '</td>';
+            html += '<td>' + escapeHtml(d.value || d.ip || '') + '</td></tr>';
+          });
+          html += '</tbody></table>';
+        }
+      }
+
+      if (c.subsections.ssl) {
+        var ssl = getAttackSurfaceBySubsection('ssl');
+        if (c.selectedIds) ssl = ssl.filter(function(r) { return c.selectedIds.indexOf(getResultId(r)) !== -1; });
+        if (ssl.length) {
+          html += '<h3>SSL/TLS (' + ssl.length + ')</h3>';
+          html += '<table class="preview-table"><thead><tr><th>Domain</th><th>Grade</th><th>Expiry</th></tr></thead><tbody>';
+          ssl.forEach(function(r) {
+            var d = r.data || {};
+            html += '<tr><td>' + escapeHtml(d.domain || '') + '</td>';
+            html += '<td>' + escapeHtml(d.grade || '') + '</td>';
+            html += '<td>' + escapeHtml(d.expiry || '') + '</td></tr>';
+          });
+          html += '</tbody></table>';
+        }
+      }
+
+      html += '</div>';
+      return html;
+    }
+
+    function renderPreviewThreatIntel(sec) {
+      var c = sec.config;
+      var items = getBreachResults();
+      if (c.selectedIds) {
+        items = items.filter(function(r) { return c.selectedIds.indexOf(getResultId(r)) !== -1; });
+      }
+      var html = '<div class="preview-section">';
+      html += '<h2>Threat Intelligence</h2>';
+      if (items.length === 0) {
+        html += '<p style="color:#999;">No threat intelligence findings.</p>';
+      } else {
+        html += '<table class="preview-table"><thead><tr>';
+        html += '<th>Severity</th><th>Finding</th><th>Details</th><th>Date</th><th>Source</th>';
+        html += '</tr></thead><tbody>';
+        items.forEach(function(r) {
+          var d = r.data || {};
+          var edits = state.editedResults[getResultId(r)] || {};
+          var merged = getMergedResultData(r);
+          html += '<tr>';
+          html += '<td>' + previewSevBadge(merged.severity) + '</td>';
+          html += '<td><strong>' + escapeHtml(merged.title) + '</strong></td>';
+          html += '<td>' + escapeHtml(truncate(merged.description, 250)) + '</td>';
+          html += '<td>' + escapeHtml(d.date || d.breachDate || '') + '</td>';
+          html += '<td>' + escapeHtml(r.source || '') + '</td>';
+          html += '</tr>';
+        });
+        html += '</tbody></table>';
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function renderPreviewIdentity(sec) {
+      var items = getDigitalIdentityResults();
+      var c = sec.config;
+      if (c.selectedIds) {
+        items = items.filter(function(r) { return c.selectedIds.indexOf(getResultId(r)) !== -1; });
+      }
+      var html = '<div class="preview-section">';
+      html += '<h2>Digital Identity</h2>';
+      if (items.length === 0) {
+        html += '<p style="color:#999;">No digital identity results.</p>';
+      } else {
+        html += '<table class="preview-table"><thead><tr>';
+        html += '<th>Type</th><th>Value</th><th>Platform / Source</th>';
+        html += '</tr></thead><tbody>';
+        items.forEach(function(r) {
+          var d = r.data || {};
+          var edits = state.editedResults[getResultId(r)] || {};
+          var title = edits.title || d.email || d.platform || d.username || getItemDisplayTitle(r);
+          var platform = d.platform || d.source || r.source || '';
+          html += '<tr>';
+          html += '<td>' + escapeHtml(r.type.replace(/_/g, ' ')) + '</td>';
+          html += '<td>' + escapeHtml(title) + '</td>';
+          html += '<td>' + escapeHtml(platform) + '</td>';
+          html += '</tr>';
+        });
+        html += '</tbody></table>';
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function renderPreviewEnumeration(sec) {
+      var items = getEnumerationResults();
+      var c = sec.config;
+      if (c.selectedIds) {
+        items = items.filter(function(r) { return c.selectedIds.indexOf(getResultId(r)) !== -1; });
+      }
+      var html = '<div class="preview-section">';
+      html += '<h2>Enumeration Results</h2>';
+      if (items.length === 0) {
+        html += '<p style="color:#999;">No enumeration results.</p>';
+      } else {
+        html += '<table class="preview-table"><thead><tr>';
+        html += '<th>Path / URL</th><th>Status</th><th>Type</th><th>Source</th>';
+        html += '</tr></thead><tbody>';
+        items.forEach(function(r) {
+          var d = r.data || {};
+          var edits = state.editedResults[getResultId(r)] || {};
+          html += '<tr>';
+          html += '<td>' + escapeHtml(edits.title || d.path || d.url || d.domain || getItemDisplayTitle(r)) + '</td>';
+          html += '<td>' + escapeHtml(String(d.status || d.statusCode || '')) + '</td>';
+          html += '<td>' + escapeHtml(r.type.replace(/_/g, ' ')) + '</td>';
+          html += '<td>' + escapeHtml(r.source || '') + '</td>';
+          html += '</tr>';
+        });
+        html += '</tbody></table>';
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function renderPreviewIOC(sec) {
+      var items = getIOCItems();
+      var c = sec.config;
+      // Filter by type filters
+      if (c.typeFilters) {
+        items = items.filter(function(item) {
+          var t = item.type;
+          if (t === 'ip' && !c.typeFilters.ips) return false;
+          if (t === 'domain' && !c.typeFilters.domains) return false;
+          if (t === 'url' && !c.typeFilters.urls) return false;
+          if (t === 'hash' && !c.typeFilters.hashes) return false;
+          if (t === 'email' && !c.typeFilters.emails) return false;
+          return true;
+        });
+      }
+      if (c.selectedIds) {
+        items = items.filter(function(r) { return c.selectedIds.indexOf(getResultId(r)) !== -1; });
+      }
+      var html = '<div class="preview-section">';
+      html += '<h2>Indicators of Compromise</h2>';
+      if (items.length === 0) {
+        html += '<p style="color:#999;">No IOCs configured.</p>';
+      } else {
+        html += '<table class="preview-table"><thead><tr>';
+        html += '<th>Type</th><th>Value</th><th>Source</th>';
+        html += '</tr></thead><tbody>';
+        items.forEach(function(item) {
+          html += '<tr>';
+          html += '<td>' + escapeHtml(item.type.toUpperCase()) + '</td>';
+          html += '<td style="font-family:monospace;font-size:11px;">' + escapeHtml(item.value || getItemDisplayTitle(item)) + '</td>';
+          html += '<td>' + escapeHtml(item.source || '') + '</td>';
+          html += '</tr>';
+        });
+        html += '</tbody></table>';
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function renderPreviewMitre(sec) {
+      var items = getMitreItems();
+      var c = sec.config;
+      if (c.enabledTactics) {
+        items = items.filter(function(m) {
+          var t = m.tactic || (m.data && m.data.tactic);
+          return c.enabledTactics.indexOf(t) !== -1;
+        });
+      }
+      var html = '<div class="preview-section">';
+      html += '<h2>MITRE ATT&CK Mapping</h2>';
+      if (items.length === 0) {
+        html += '<p style="color:#999;">No MITRE mappings.</p>';
+      } else {
+        // Group by tactic
+        var grouped = {};
+        items.forEach(function(m) {
+          var t = m.tactic || 'Unknown';
+          if (!grouped[t]) grouped[t] = [];
+          grouped[t].push(m);
+        });
+        Object.keys(grouped).forEach(function(tactic) {
+          html += '<h3>' + escapeHtml(tactic) + '</h3>';
+          html += '<table class="preview-table"><thead><tr><th>ID</th><th>Technique</th></tr></thead><tbody>';
+          grouped[tactic].forEach(function(m) {
+            html += '<tr><td>' + escapeHtml(m.id || '') + '</td>';
+            html += '<td>' + escapeHtml(m.technique || m.name || '') + '</td></tr>';
+          });
+          html += '</tbody></table>';
+        });
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function renderPreviewTimeline(sec) {
+      var items = getTimelineItems();
+      var c = sec.config;
+      if (c.dateRange && c.dateRange.start) {
+        items = items.filter(function(e) { return !e.date || e.date >= c.dateRange.start; });
+      }
+      if (c.dateRange && c.dateRange.end) {
+        items = items.filter(function(e) { return !e.date || e.date <= c.dateRange.end; });
+      }
+      if (c.eventTypes) {
+        items = items.filter(function(e) {
+          var t = e.type || (e.data && e.data.type) || 'event';
+          return c.eventTypes.indexOf(t) !== -1;
+        });
+      }
+      var html = '<div class="preview-section">';
+      html += '<h2>Timeline</h2>';
+      if (items.length === 0) {
+        html += '<p style="color:#999;">No timeline events.</p>';
+      } else {
+        html += '<table class="preview-table"><thead><tr><th>Date</th><th>Type</th><th>Description</th></tr></thead><tbody>';
+        items.forEach(function(e) {
+          html += '<tr>';
+          html += '<td>' + escapeHtml(e.date || '') + '</td>';
+          html += '<td>' + escapeHtml(e.type || '') + '</td>';
+          html += '<td>' + escapeHtml(e.description || '') + '</td>';
+          html += '</tr>';
+        });
+        html += '</tbody></table>';
+      }
+      html += '</div>';
+      return html;
+    }
+
+    function renderPreviewClosing(sec) {
+      var c = sec.config;
+      var html = '<div class="preview-section">';
+      html += '<div class="preview-disclaimer">' + escapeHtml(c.disclaimer || '') + '</div>';
+      html += '</div>';
+      return html;
+    }
+
+    function renderPreviewImage(sec) {
+      var c = sec.config;
+      if (!c.imageData) return '';
+      var widthStyle = c.width === 'half' ? 'max-width:50%;' : c.width === 'quarter' ? 'max-width:25%;' : 'max-width:100%;';
+      var html = '<div class="preview-section" style="text-align:center;">';
+      html += '<img src="' + c.imageData + '" style="' + widthStyle + 'height:auto;border-radius:4px;" alt="' + escapeAttr(c.caption || 'Image') + '" />';
+      if (c.caption) html += '<p style="font-size:11px;color:#888;margin-top:6px;font-style:italic;">' + escapeHtml(c.caption) + '</p>';
+      html += '</div>';
+      return html;
+    }
+
+    // =========================================================================
+    // PUBLIC API
+    // =========================================================================
+    window.ReportBuilder = {
+      getState: function() { return state; },
+      addSection: addSection,
+      removeSection: removeSection,
+      exportReport: exportReport,
+      loadTemplate: loadTemplate,
+    };
+
+    // =========================================================================
+    // BOOT
+    // =========================================================================
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+
+  })();
+  </script>
+
+</body>
+</html>
